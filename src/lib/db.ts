@@ -32,6 +32,7 @@ type Adapter = {
   getCompanyBilling: (companyId: string) => Promise<{
     stripeCustomerId: string | null;
     stripeSubscriptionId: string | null;
+    playProductId: string | null;
     playPurchaseToken: string | null;
     playExpiresAt: string | null;
   }>;
