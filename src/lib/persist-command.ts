@@ -520,15 +520,9 @@ async function persistOnSupabase(
     if (!error) return {};
     if (/already exists|material does not belong|quantity|unit cost/i.test(error.message)) return fail(error.message);
     if (/stockr_create_purchase_order|does not exist|schema cache/i.test(error.message)) {
-      const po: PurchaseOrder = {
-        ...command.po,
-        id: poId,
-        status: command.po.status || "ordered",
-        created_at: createdAt,
-        lines: command.po.lines,
-      };
-      await upsertPurchaseOrder(companyId, po);
-      return {};
+      throw new Error(
+        "Production purchasing integrity migration is required before creating purchase orders. No partial purchase order was saved.",
+      );
     }
     throw new Error(`Create purchase order: ${error.message}`);
   }
@@ -554,19 +548,12 @@ async function persistOnSupabase(
     });
     if (!once.error) return {};
     if (/not found|does not belong/i.test(once.error.message)) return fail(once.error.message);
-    if (!/stockr_receive_purchase_order_once|stockr_operation_keys|does not exist|schema cache/i.test(once.error.message)) {
-      throw new Error(`Receive purchase order: ${once.error.message}`);
+    if (/stockr_receive_purchase_order_once|stockr_operation_keys|does not exist|schema cache/i.test(once.error.message)) {
+      throw new Error(
+        "Production idempotent purchase-order receiving migration is required. Stock was not received; retry after the database is upgraded.",
+      );
     }
-    const legacy = await supabase.rpc("stockr_receive_purchase_order", {
-      p_company_id: companyId,
-      p_po_id: command.poId,
-      p_location_id: command.locationId,
-      p_receipts: receipts,
-      p_created_by: actor,
-    });
-    if (!legacy.error) return {};
-    if (/not found|does not belong/i.test(legacy.error.message)) return fail(legacy.error.message);
-    throw new Error(`Receive purchase order: ${legacy.error.message}`);
+    throw new Error(`Receive purchase order: ${once.error.message}`);
   }
 
   if (command.type === "setPurchaseOrderStatus") {
@@ -580,7 +567,8 @@ async function persistOnSupabase(
   }
 
   if (command.type === "deletePurchaseOrder") {
-    await supabase.from("stockr_purchase_order_lines").delete().eq("purchase_order_id", command.poId).eq("company_id", companyId);
+    // The purchase_order_id foreign key cascades to its lines. Delete the
+    // parent once so a failed request cannot leave a header without lines.
     const { error } = await supabase
       .from("stockr_purchase_orders")
       .delete()
