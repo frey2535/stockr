@@ -14,6 +14,8 @@ type DatabaseHealth = {
   missing_tables?: string[];
   missing_functions?: string[];
   missing_rls_tables?: string[];
+  insecure_functions?: string[];
+  unsafe_policies?: string[];
 };
 
 export async function GET() {
@@ -36,8 +38,10 @@ export async function GET() {
           const missingTables = database?.missing_tables || [];
           const missingFunctions = database?.missing_functions || [];
           const missingRlsTables = database?.missing_rls_tables || [];
+          const insecureFunctions = database?.insecure_functions || [];
+          const unsafePolicies = database?.unsafe_policies || [];
           blockers.push(
-            `Database schema is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}. Tables without row-level security: ${missingRlsTables.join(", ") || "none reported"}.`,
+            `Database schema/security is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}. Tables without row-level security: ${missingRlsTables.join(", ") || "none reported"}. RPCs without secure grants: ${insecureFunctions.join(", ") || "none reported"}. Unsafe public/anonymous policies: ${unsafePolicies.join(", ") || "none reported"}.`,
           );
         }
       }
