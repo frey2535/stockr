@@ -86,3 +86,19 @@ export async function verifyPlaySubscription(
     expiresAt: new Date(expiryMillis).toISOString(),
   };
 }
+
+
+/** Stop future renewal before a company workspace is permanently deleted. */
+export async function cancelPlaySubscription(productId: string, purchaseToken: string) {
+  const accessToken = await googleAccessToken();
+  if (!accessToken) throw new Error("Google Play server credentials are unavailable; the subscription was not cancelled.");
+  const encoded = encodeURIComponent(purchaseToken);
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}:cancel`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Google Play could not cancel this subscription (HTTP ${response.status}).`);
+  }
+}
