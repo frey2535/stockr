@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentAccount } from "@/lib/auth";
 import { canChangeBilling } from "@/lib/command-access";
+import { getCompanyBilling } from "@/lib/db";
 import { requestOrigin } from "@/lib/request-origin";
 import { getStripe } from "@/lib/stripe";
 
@@ -15,14 +16,16 @@ export async function POST(request: Request) {
   const stripe = getStripe();
   if (!stripe) return NextResponse.json({ error: "Stripe is not configured." }, { status: 503 });
 
-  const customers = await stripe.customers.list({ email: account.user.email, limit: 1 });
-  const customer = customers.data[0];
-  if (!customer) {
-    return NextResponse.json({ error: "No Stripe customer exists for this login yet." }, { status: 404 });
+  const billing = await getCompanyBilling(account.company.id);
+  if (!billing.stripeCustomerId) {
+    return NextResponse.json(
+      { error: "This company has no linked Stripe customer. Start a new subscription checkout first." },
+      { status: 404 },
+    );
   }
 
   const session = await stripe.billingPortal.sessions.create({
-    customer: customer.id,
+    customer: billing.stripeCustomerId,
     return_url: `${requestOrigin(request).origin}/billing`,
   });
   return NextResponse.json({ url: session.url });
