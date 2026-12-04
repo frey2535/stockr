@@ -13,9 +13,9 @@ Apply the database SQL in the Stockr Supabase project, in this order:
 5. `supabase/migrations/20261204_stripe_subscription_ownership.sql`
 6. `supabase/migrations/20261204_production_health_gate.sql`
 
-The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The two December migrations add one-time password reset/session revocation and the production health probe.
+The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The December migrations add atomic password resets, unique Google Play and Stripe subscription ownership, and the production health/security probe.
 
-After applying SQL, call `GET /api/ready`. It must return HTTP 200 with `ok: true`, no missing tables, no missing functions, and no tables missing row-level security.
+After applying SQL and configuring the live Stripe, Google Play and Resend credentials, call `GET /api/ready`. It must return HTTP 200 with `ok: true`, no missing tables, functions, columns or indexes, no insecure RPC grants, no unsafe anonymous policies, and row-level security enabled on every tenant-owned table.
 
 ## Release gates
 
