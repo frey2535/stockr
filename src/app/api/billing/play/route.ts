@@ -51,36 +51,33 @@ async function verifyPlayPurchase(productId: string, token: string) {
     if (allowUnverifiedPlay()) return { ok: true, unverified: true };
     return { ok: false, error: "Google Play billing is not configured on the server." };
   }
+
   const encoded = encodeURIComponent(token);
-  const urls = [
-    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}`,
-    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/products/${productId}/tokens/${encoded}`,
-  ];
-  for (const url of urls) {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    const body = (await response.json().catch(() => null)) as {
-      paymentState?: number;
-      expiryTimeMillis?: string;
-      purchaseState?: number;
-      acknowledgementState?: number;
-    } | null;
-    if (!response.ok || !body) continue;
-    const paid = body.paymentState === 1 || body.paymentState === 2 || body.purchaseState === 0;
-    const hasValidExpiry =
-      body.expiryTimeMillis == null || Number(body.expiryTimeMillis) > Date.now();
-    if (paid && hasValidExpiry) {
-      return {
-        ok: true,
-        unverified: false,
-        expiresAt: body.expiryTimeMillis
-          ? new Date(Number(body.expiryTimeMillis)).toISOString()
-          : null,
-      };
-    }
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}`;
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const body = (await response.json().catch(() => null)) as {
+    paymentState?: number;
+    expiryTimeMillis?: string;
+    acknowledgementState?: number;
+  } | null;
+
+  if (!response.ok || !body) {
+    return { ok: false, error: "Google Play did not recognize an active Stockr subscription." };
   }
-  return { ok: false, error: "Google Play did not recognize an active paid purchase." };
+
+  const expiryMillis = Number(body.expiryTimeMillis || 0);
+  const paid = body.paymentState === 1 || body.paymentState === 2;
+  if (!paid || !Number.isFinite(expiryMillis) || expiryMillis <= Date.now()) {
+    return { ok: false, error: "Google Play subscription is pending, expired, or not paid." };
+  }
+
+  return {
+    ok: true,
+    unverified: false,
+    expiresAt: new Date(expiryMillis).toISOString(),
+  };
 }
 
 export async function POST(request: Request) {
