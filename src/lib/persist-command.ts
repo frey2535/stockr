@@ -442,7 +442,6 @@ async function persistOnSupabase(
   if (command.type === "upsertLocation") return upsertLocation(companyId, command);
 
   if (command.type === "deleteLocation") {
-    await supabase.from("stockr_inventory").delete().eq("company_id", companyId).eq("location_id", command.id);
     const { error } = await supabase.from("stockr_locations").delete().eq("id", command.id).eq("company_id", companyId);
     throwIfError(error, "Delete location");
     return {};
@@ -461,7 +460,6 @@ async function persistOnSupabase(
   }
 
   if (command.type === "deleteMaterial") {
-    await supabase.from("stockr_inventory").delete().eq("company_id", companyId).eq("material_id", command.id);
     const { error } = await supabase.from("stockr_materials").delete().eq("id", command.id).eq("company_id", companyId);
     throwIfError(error, "Delete material");
     return {};
@@ -490,13 +488,7 @@ async function persistOnSupabase(
   }
 
   if (command.type === "deleteTransaction") {
-    const { error } = await supabase
-      .from("stockr_transactions")
-      .delete()
-      .eq("id", command.id)
-      .eq("company_id", companyId);
-    throwIfError(error, "Delete activity");
-    return {};
+    return fail("Inventory transaction history is immutable. Use an adjustment transaction to correct stock instead of deleting the audit record.");
   }
 
   if (command.type === "createPurchaseOrder") {
