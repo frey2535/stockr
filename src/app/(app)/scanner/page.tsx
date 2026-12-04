@@ -99,8 +99,9 @@ export default function ScannerPage() {
   const [smart, setSmart] = useState("");
   const [parsedPreview, setParsedPreview] = useState<ParsedAction | null>(null);
   const [onHandByLocation, setOnHandByLocation] = useState<Record<string, number>>({});
-  const [queued, setQueued] = useState(() => readOfflineQueue(offlineScope).length);
-  const [legacyQueued, setLegacyQueued] = useState(() => readLegacyOfflineQueueCount());
+  const [queuedState, setQueuedState] = useState(() => ({ scope: offlineScope, count: readOfflineQueue(offlineScope).length }));
+  const queued = queuedState.scope === offlineScope ? queuedState.count : readOfflineQueue(offlineScope).length;
+  const legacyQueued = readLegacyOfflineQueueCount();
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -183,11 +184,6 @@ export default function ScannerPage() {
   }, [offlineScope]);
 
   useEffect(() => {
-    setQueued(readOfflineQueue(offlineScope).length);
-    setLegacyQueued(readLegacyOfflineQueueCount());
-  }, [offlineScope]);
-
-  useEffect(() => {
     const syncOnline = () => setOnline(navigator.onLine);
     window.addEventListener("online", syncOnline);
     window.addEventListener("offline", syncOnline);
@@ -203,7 +199,7 @@ export default function ScannerPage() {
     void flushOfflineQueue(offlineScope, applyAction).then((result) => {
       if (cancelled) return;
       if (result.flushed) toast.success(`Synced ${result.flushed} offline scan${result.flushed === 1 ? "" : "s"}`);
-      setQueued(result.remaining);
+      setQueuedState({ scope: offlineScope, count: result.remaining });
     });
     return () => {
       cancelled = true;
@@ -292,14 +288,14 @@ export default function ScannerPage() {
   const commitAction = async (action: InventoryAction) => {
     if (!online || (typeof navigator !== "undefined" && !navigator.onLine)) {
       enqueueOfflineAction(action, offlineScope);
-      setQueued(readOfflineQueue(offlineScope).length);
+      setQueuedState({ scope: offlineScope, count: readOfflineQueue(offlineScope).length });
       toast.message("Saved offline. It will sync when you are back online.");
       return { ok: true as const, offline: true };
     }
     const result = await applyAction(action);
     if (!result.ok && result.error === "offline") {
       enqueueOfflineAction(action, offlineScope);
-      setQueued(readOfflineQueue(offlineScope).length);
+      setQueuedState({ scope: offlineScope, count: readOfflineQueue(offlineScope).length });
       toast.message("Saved offline. It will sync when you are back online.");
       return { ok: true as const, offline: true };
     }
