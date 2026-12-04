@@ -849,15 +849,17 @@ export async function createPasswordReset(email: string) {
   const token = uid("rst");
   const tokenHash = bcrypt.hashSync(token, 8);
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  await getSupabaseAdmin().from("stockr_password_resets").delete().eq("user_id", user.id);
-  const insert = await getSupabaseAdmin().from("stockr_password_resets").insert({
+  const supabase = getSupabaseAdmin();
+  const removePrevious = await supabase.from("stockr_password_resets").delete().eq("user_id", user.id);
+  throwIfError(removePrevious.error, "Replace password reset token");
+  const insert = await supabase.from("stockr_password_resets").insert({
     id: uid("pr"),
     user_id: user.id,
     token_hash: tokenHash,
     token_lookup: tokenLookup(token),
     expires_at: expiresAt,
   });
-  if (insert.error) return { token, email: user.email, stored: false as const };
+  throwIfError(insert.error, "Create password reset token");
   return { token, email: user.email, stored: true as const };
 }
 
