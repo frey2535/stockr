@@ -153,7 +153,7 @@ export function StoreProvider({
     } catch {
       return { ok: false, error: "offline" };
     }
-  }, [account?.company.id, router]);
+  }, [account, router]);
 
   const api = useMemo<StoreApi>(
     () => ({
