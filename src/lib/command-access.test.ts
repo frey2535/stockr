@@ -96,5 +96,5 @@ test("Buildr project synchronization is restricted to company administrators", (
   assert.match(commandAccessError("foreman", "replaceProjects"), /company setup/i);
   assert.match(commandAccessError("technician", "replaceProjects"), /company setup/i);
   assert.match(commandAccessError("member", "replaceProjects"), /company setup/i);
-  assert.match(commandAccessError("viewer", "replaceProjects"), /read only/i);
+  assert.match(commandAccessError("viewer", "replaceProjects"), /owner or admin/i);
 });
