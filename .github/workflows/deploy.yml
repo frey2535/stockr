@@ -11,11 +11,33 @@ permissions:
 
 concurrency:
   group: production-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Required production quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/pages-deploy-layout-test.sh
+      - run: npm test
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_STOCKR_HOST: stockr.currentflowconsulting.org
+          NEXT_PUBLIC_APP_URL: https://stockr.currentflowconsulting.org
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: build-only-placeholder
+
   cloudflare:
     name: Cloudflare
+    needs: quality-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -57,17 +79,14 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Add GitHub secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (same as The Truth)."
-            exit 1
-          fi
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "Add GitHub secrets NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from the Stockr Supabase project."
-            exit 1
-          fi
-          if [ -z "${STRIPE_SECRET_KEY:-}" ] && [ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
-            echo "Warning: add Stripe secrets or GOOGLE_PLAY_SERVICE_ACCOUNT_JSON so production can take paid upgrades."
-          fi
+          set -euo pipefail
+          required=(CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID NEXT_PUBLIC_SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_PRICE_PRO STRIPE_PRICE_FLEET GOOGLE_PLAY_SERVICE_ACCOUNT_JSON RESEND_API_KEY RESEND_FROM)
+          for name in "${required[@]}"; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required production secret: $name"
+              exit 1
+            fi
+          done
           put_secret() {
             local name="$1"
             local value="$2"
@@ -76,45 +95,19 @@ jobs:
           put_secret NEXT_PUBLIC_SUPABASE_URL "$NEXT_PUBLIC_SUPABASE_URL"
           put_secret SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY"
           printf '%s' "1" | npx wrangler pages secret put OPEN_NEXT_CLOUDFLARE --project-name=stockr
-          if [ -n "${PLATFORM_OWNER_PASSWORD:-}" ]; then
-            put_secret PLATFORM_OWNER_PASSWORD "$PLATFORM_OWNER_PASSWORD"
-          fi
+          if [ -n "${PLATFORM_OWNER_PASSWORD:-}" ]; then put_secret PLATFORM_OWNER_PASSWORD "$PLATFORM_OWNER_PASSWORD"; fi
           printf '%s' "${BUILDR_API_URL:-https://buildrpm.com}" | npx wrangler pages secret put BUILDR_API_URL --project-name=stockr
-          if [ -n "${BUILDR_API_KEY:-}" ]; then
-            put_secret BUILDR_API_KEY "$BUILDR_API_KEY"
-          fi
-          if [ -n "${FAMILY_APP_SSO_SECRET:-}" ]; then
-            put_secret FAMILY_APP_SSO_SECRET "$FAMILY_APP_SSO_SECRET"
-          else
-            echo "Warning: add GitHub secret FAMILY_APP_SSO_SECRET so Buildr can open Stockr already signed in."
-          fi
-          if [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            put_secret CLOUDFLARE_ACCOUNT_ID "$CLOUDFLARE_ACCOUNT_ID"
-          fi
-          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            put_secret CLOUDFLARE_API_TOKEN "$CLOUDFLARE_API_TOKEN"
-          fi
-          if [ -n "${STRIPE_SECRET_KEY:-}" ]; then
-            put_secret STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
-          fi
-          if [ -n "${STRIPE_WEBHOOK_SECRET:-}" ]; then
-            put_secret STRIPE_WEBHOOK_SECRET "$STRIPE_WEBHOOK_SECRET"
-          fi
-          if [ -n "${STRIPE_PRICE_PRO:-}" ]; then
-            put_secret STRIPE_PRICE_PRO "$STRIPE_PRICE_PRO"
-          fi
-          if [ -n "${STRIPE_PRICE_FLEET:-}" ]; then
-            put_secret STRIPE_PRICE_FLEET "$STRIPE_PRICE_FLEET"
-          fi
-          if [ -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
-            put_secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
-          fi
-          if [ -n "${RESEND_API_KEY:-}" ]; then
-            put_secret RESEND_API_KEY "$RESEND_API_KEY"
-          fi
-          if [ -n "${RESEND_FROM:-}" ]; then
-            put_secret RESEND_FROM "$RESEND_FROM"
-          fi
+          if [ -n "${BUILDR_API_KEY:-}" ]; then put_secret BUILDR_API_KEY "$BUILDR_API_KEY"; fi
+          if [ -n "${FAMILY_APP_SSO_SECRET:-}" ]; then put_secret FAMILY_APP_SSO_SECRET "$FAMILY_APP_SSO_SECRET"; fi
+          put_secret CLOUDFLARE_ACCOUNT_ID "$CLOUDFLARE_ACCOUNT_ID"
+          put_secret CLOUDFLARE_API_TOKEN "$CLOUDFLARE_API_TOKEN"
+          put_secret STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
+          put_secret STRIPE_WEBHOOK_SECRET "$STRIPE_WEBHOOK_SECRET"
+          put_secret STRIPE_PRICE_PRO "$STRIPE_PRICE_PRO"
+          put_secret STRIPE_PRICE_FLEET "$STRIPE_PRICE_FLEET"
+          put_secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          put_secret RESEND_API_KEY "$RESEND_API_KEY"
+          put_secret RESEND_FROM "$RESEND_FROM"
           put_secret STOCKR_BUILD_ID "${GITHUB_SHA}"
           put_secret STOCKR_BUILT_AT "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
       - name: Bind Workers AI for photo identification
