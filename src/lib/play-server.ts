@@ -98,7 +98,7 @@ export async function verifyPlaySubscription(
 
 
 /** Stop future renewal before a company workspace is permanently deleted. */
-export async function cancelPlaySubscription(productId: string, purchaseToken: string) {
+export async function cancelPlaySubscription(purchaseToken: string) {
   const accessToken = await googleAccessToken();
   if (!accessToken) throw new Error("Google Play server credentials are unavailable; the subscription was not cancelled.");
   const encoded = encodeURIComponent(purchaseToken);
