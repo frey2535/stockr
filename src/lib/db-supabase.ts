@@ -844,7 +844,8 @@ async function expirePlayPlan(company: CompanyRow) {
 
   const now = Date.now();
   const expiry = new Date(company.play_expires_at).getTime();
-  if (!Number.isFinite(expiry) || expiry > now) return company;
+  if (!Number.isFinite(expiry)) return downgradeExpiredPlayPlan(company);
+  if (expiry > now) return company;
 
   const graceExpired = now > expiry + 72 * 60 * 60 * 1000;
   const lastChecked = company.play_last_checked_at
