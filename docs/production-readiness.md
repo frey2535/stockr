@@ -15,6 +15,15 @@ Apply the database SQL in the Stockr Supabase project, in this order:
 
 The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The December migrations add atomic password resets, unique Google Play and Stripe subscription ownership, and the production health/security probe.
 
+Configure Google Play real-time developer notifications before production launch:
+
+1. Create a Pub/Sub topic and configure it in the Stockr app's Play Console real-time developer notifications settings.
+2. Create a Pub/Sub push subscription targeting `https://stockr.currentflowconsulting.org/api/billing/play/rtdn`.
+3. Enable OIDC authentication on the push subscription, select the dedicated service account, and set the OIDC audience to the exact endpoint URL.
+4. Set GitHub secrets `STOCKR_PLAY_RTDN_AUDIENCE` and `STOCKR_PLAY_RTDN_SERVICE_ACCOUNT` to those exact values. Grant the Pub/Sub service agent permission to mint OIDC tokens for that service account.
+
+The endpoint verifies Google's JWT signature, issuer, audience, expiry and service-account email, then reconciles the purchase token against the Google Play subscriptions v2 API.
+
 After applying SQL and configuring the live Stripe, Google Play and Resend credentials, call `GET /api/ready`. It must return HTTP 200 with `ok: true`, no missing tables, functions, columns or indexes, no insecure RPC grants, no unsafe anonymous policies, and row-level security enabled on every tenant-owned table.
 
 ## Release gates
