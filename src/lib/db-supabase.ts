@@ -807,6 +807,9 @@ export async function setPlayPurchase(
       play_expires_at: input.expiresAt || null,
     })
     .eq("id", companyId);
+  if (error && (/stockr_play_purchase_token_unique_idx/i.test(error.message) || (error as { code?: string }).code === "23505")) {
+    throw new Error("This Google Play purchase is already linked to another Stockr company. Each subscription can belong to one company workspace.");
+  }
   throwIfError(error, "Save Play purchase");
 }
 
