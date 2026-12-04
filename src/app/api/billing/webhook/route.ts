@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { setCompanyPlan } from "@/lib/db";
+import {
+  clearStripeSubscription,
+  getCompanyBilling,
+  setCompanyPlan,
+  setStripeSubscription,
+} from "@/lib/db";
 import { getStripe, planFromStripePrice } from "@/lib/stripe";
 import type { PlanId } from "@/lib/types";
 
@@ -15,9 +20,9 @@ function subscriptionId(value: string | Stripe.Subscription | null | undefined) 
 }
 
 /**
- * Always reconcile against Stripe's current subscription object rather than
- * trusting a potentially delayed webhook payload. This keeps out-of-order
- * events from restoring paid access after a newer cancellation/payment failure.
+ * Reconcile against Stripe's current subscription object rather than a delayed
+ * webhook snapshot. A company can have only one current subscription ID, so an
+ * event from an older subscription cannot overwrite a newer one.
  */
 async function syncSubscription(stripe: Stripe, value: string | Stripe.Subscription | null | undefined) {
   const id = subscriptionId(value);
@@ -27,26 +32,53 @@ async function syncSubscription(stripe: Stripe, value: string | Stripe.Subscript
   const companyId = subscription.metadata?.companyId;
   if (!companyId) return;
 
+  const existing = await getCompanyBilling(companyId);
+  if (existing.stripeSubscriptionId && existing.stripeSubscriptionId !== subscription.id) {
+    return;
+  }
+
   const plan =
     planFromMetadata(subscription.metadata?.plan) ||
     planFromStripePrice(subscription.items.data[0]?.price?.id);
-  if (!plan || plan === "starter") {
+  const customerId =
+    typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+
+  if (plan && plan !== "starter" && subscription.status === "active") {
+    await setStripeSubscription(companyId, {
+      customerId,
+      subscriptionId: subscription.id,
+      plan,
+      status: "active",
+    });
+    return;
+  }
+  if (plan && plan !== "starter" && subscription.status === "trialing") {
+    await setStripeSubscription(companyId, {
+      customerId,
+      subscriptionId: subscription.id,
+      plan,
+      status: "trialing",
+    });
+    return;
+  }
+
+  if (existing.stripeSubscriptionId === subscription.id) {
+    await clearStripeSubscription(companyId, subscription.id);
+  } else if (!existing.stripeSubscriptionId) {
     await setCompanyPlan(companyId, "starter", "past_due");
-    return;
   }
+}
 
-  if (subscription.status === "active") {
-    await setCompanyPlan(companyId, plan, "active");
-    return;
+async function handleDeletedSubscription(subscription: Stripe.Subscription) {
+  const companyId = subscription.metadata?.companyId;
+  if (!companyId) return;
+  const existing = await getCompanyBilling(companyId);
+  if (existing.stripeSubscriptionId && existing.stripeSubscriptionId !== subscription.id) return;
+  if (existing.stripeSubscriptionId === subscription.id) {
+    await clearStripeSubscription(companyId, subscription.id);
+  } else {
+    await setCompanyPlan(companyId, "starter", "past_due");
   }
-  if (subscription.status === "trialing") {
-    await setCompanyPlan(companyId, plan, "trialing");
-    return;
-  }
-
-  // Past-due, unpaid, incomplete, expired, paused, and canceled subscriptions
-  // lose paid entitlements. A later successful payment restores the selected plan.
-  await setCompanyPlan(companyId, "starter", "past_due");
 }
 
 export async function POST(request: Request) {
@@ -72,10 +104,11 @@ export async function POST(request: Request) {
       await syncSubscription(stripe, session.subscription);
     } else if (
       event.type === "customer.subscription.created" ||
-      event.type === "customer.subscription.updated" ||
-      event.type === "customer.subscription.deleted"
+      event.type === "customer.subscription.updated"
     ) {
       await syncSubscription(stripe, event.data.object as Stripe.Subscription);
+    } else if (event.type === "customer.subscription.deleted") {
+      await handleDeletedSubscription(event.data.object as Stripe.Subscription);
     } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
       const invoice = event.data.object as Stripe.Invoice & {
         subscription?: string | Stripe.Subscription | null;
