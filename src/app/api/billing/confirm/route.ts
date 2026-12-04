@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     customerId,
     subscriptionId: subscription.id,
     plan,
-    status: subscription.status,
+    status: subscription.status as "active" | "trialing",
   });
   return NextResponse.json({
     ok: true,
