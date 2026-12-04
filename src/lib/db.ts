@@ -29,6 +29,17 @@ type Adapter = {
     password: string,
   ) => { userId: string; companyId: string } | null | Promise<{ userId: string; companyId: string } | null>;
   setCompanyPlan: (companyId: string, plan: PlanId, status?: "trialing" | "active" | "past_due") => void | Promise<void>;
+  getCompanyBilling: (companyId: string) => Promise<{
+    stripeCustomerId: string | null;
+    stripeSubscriptionId: string | null;
+    playPurchaseToken: string | null;
+    playExpiresAt: string | null;
+  }>;
+  setStripeSubscription: (
+    companyId: string,
+    input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+  ) => Promise<void>;
+  clearStripeSubscription: (companyId: string, subscriptionId: string) => Promise<void>;
   setPlayPurchase?: (
     companyId: string,
     input: { productId: string; purchaseToken: string; expiresAt?: string | null },
@@ -143,6 +154,21 @@ export async function verifyPassword(email: string, password: string) {
 
 export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
   return (await loadAdapter()).setCompanyPlan(companyId, plan, status);
+}
+
+export async function getCompanyBilling(companyId: string) {
+  return (await loadAdapter()).getCompanyBilling(companyId);
+}
+
+export async function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  return (await loadAdapter()).setStripeSubscription(companyId, input);
+}
+
+export async function clearStripeSubscription(companyId: string, subscriptionId: string) {
+  return (await loadAdapter()).clearStripeSubscription(companyId, subscriptionId);
 }
 
 export async function setPlayPurchase(
