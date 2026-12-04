@@ -546,6 +546,7 @@ export function getCompanyBilling(_companyId: string) {
   return {
     stripeCustomerId: null,
     stripeSubscriptionId: null,
+    playProductId: null,
     playPurchaseToken: null,
     playExpiresAt: null,
   };
