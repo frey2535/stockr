@@ -49,8 +49,10 @@ test("offline queue keeps a stable operation id for replay safety", () => {
     { type: "receive", materialId: "mat_1", quantity: 4, toLocationId: "loc_1" },
     "off_123",
     "2026-10-11T00:00:00.000Z",
+    "user_a:company_a",
   );
   assert.equal(queued.operationId, "off_123");
+  assert.equal(queued.scope, "user_a:company_a");
 
   const existing = prepareQueuedAction(
     {
