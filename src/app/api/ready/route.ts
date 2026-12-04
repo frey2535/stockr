@@ -3,6 +3,7 @@ import { isSupabaseConfigured } from "@/lib/db-config";
 import {
   emailDeliveryConfigured,
   playBillingConfigured,
+  playRtdnConfigured,
   productionBlockers,
   stripeBillingConfigured,
 } from "@/lib/production-ready";
@@ -60,6 +61,7 @@ export async function GET() {
       ok,
       stripe: stripeBillingConfigured(),
       play: playBillingConfigured(),
+      playRtdn: playRtdnConfigured(),
       email: emailDeliveryConfigured(),
       database,
       blockers,
