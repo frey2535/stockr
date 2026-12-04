@@ -542,7 +542,7 @@ export function setCompanyPlan(companyId: string, plan: PlanId, status: "trialin
   db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, status, companyId);
 }
 
-export function getCompanyBilling(_companyId: string) {
+export async function getCompanyBilling(_companyId: string) {
   return {
     stripeCustomerId: null,
     stripeSubscriptionId: null,
@@ -552,7 +552,7 @@ export function getCompanyBilling(_companyId: string) {
   };
 }
 
-export function setStripeSubscription(
+export async function setStripeSubscription(
   companyId: string,
   input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
 ) {
@@ -561,7 +561,7 @@ export function setStripeSubscription(
   setCompanyPlan(companyId, input.plan, input.status);
 }
 
-export function clearStripeSubscription(companyId: string, _subscriptionId: string) {
+export async function clearStripeSubscription(companyId: string, _subscriptionId: string) {
   setCompanyPlan(companyId, "starter", "past_due");
 }
 
