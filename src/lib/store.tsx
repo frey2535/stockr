@@ -131,7 +131,7 @@ export function StoreProvider({
       const response = await fetch("/api/state", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ command }),
+        body: JSON.stringify({ command, expectedCompanyId: account?.company.id || "" }),
       });
       const data = (await response.json().catch(() => null)) as {
         workspace?: WorkspaceShell;
@@ -153,7 +153,7 @@ export function StoreProvider({
     } catch {
       return { ok: false, error: "offline" };
     }
-  }, [router]);
+  }, [account?.company.id, router]);
 
   const api = useMemo<StoreApi>(
     () => ({
