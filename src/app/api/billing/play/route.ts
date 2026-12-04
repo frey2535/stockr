@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A Play purchase token is required." }, { status: 400 });
   }
 
-  const verified = await verifyPlaySubscription(productId, purchaseToken);
+  const verified = await verifyPlaySubscription(purchaseToken, productId);
   if (!verified.ok) {
     return NextResponse.json({ error: verified.error }, { status: 400 });
   }
