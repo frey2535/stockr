@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 const server = readFileSync(new URL("./play-server.ts", import.meta.url), "utf8");
+const database = readFileSync(new URL("./db-supabase.ts", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/billing/play/route.ts", import.meta.url), "utf8");
 const nativePlugin = readFileSync(
   new URL("../../android/app/src/main/java/org/currentflowconsulting/stockr/PlayBillingPlugin.java", import.meta.url),
@@ -40,4 +41,11 @@ test("Google Play purchase acknowledgement follows successful server verificatio
 test("Google Play purchase tokens can belong to only one company", () => {
   assert.match(ownershipMigration, /create unique index if not exists stockr_play_purchase_token_unique_idx/);
   assert.match(ownershipMigration, /having count\(\*\) > 1/);
+});
+
+
+test("expired Google Play plans are reconciled against renewals with a bounded outage grace period", () => {
+  assert.match(database, /verifyPlaySubscription\(/);
+  assert.match(database, /72 \* 60 \* 60 \* 1000/);
+  assert.match(database, /downgradeExpiredPlayPlan/);
 });
