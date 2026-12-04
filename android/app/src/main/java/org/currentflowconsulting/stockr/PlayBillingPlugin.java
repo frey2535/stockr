@@ -111,11 +111,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
           List<ProductDetails> details =
               detailsResult != null ? detailsResult.getProductDetailsList() : new ArrayList<>();
           if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || details == null || details.isEmpty()) {
-            if (BillingClient.ProductType.SUBS.equals(type)) {
-              queryAndLaunch(call, productId, BillingClient.ProductType.INAPP);
-              return;
-            }
-            call.reject("Play product was not found. Create stockr_pro / stockr_fleet in Play Console.");
+            call.reject("Stockr subscription product was not found. Create stockr_pro / stockr_fleet as subscriptions in Play Console.");
             return;
           }
           ProductDetails product = details.get(0);
