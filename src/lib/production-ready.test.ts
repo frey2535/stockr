@@ -4,6 +4,7 @@ import {
   emailDeliveryConfigured,
   paidBillingConfigured,
   playBillingConfigured,
+  playRtdnConfigured,
   productionBlockers,
   stripeBillingConfigured,
 } from "./production-ready.ts";
@@ -20,6 +21,8 @@ const environmentKeys = [
   "STRIPE_PRICE_PRO",
   "STRIPE_PRICE_FLEET",
   "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
+  "STOCKR_PLAY_RTDN_AUDIENCE",
+  "STOCKR_PLAY_RTDN_SERVICE_ACCOUNT",
   "RESEND_API_KEY",
   "RESEND_FROM",
   "STOCKR_ENABLE_DEMO",
@@ -48,6 +51,7 @@ test("hosted production blocks missing database, billing, email, and demo safety
     assert.ok(blockers.some((row) => /Supabase/i.test(row)));
     assert.ok(blockers.some((row) => /Stripe/i.test(row)));
     assert.ok(blockers.some((row) => /Google Play/i.test(row)));
+    assert.ok(blockers.some((row) => /real-time developer notifications/i.test(row)));
     assert.ok(blockers.some((row) => /email/i.test(row)));
     assert.equal(paidBillingConfigured(), false);
   }, {
@@ -59,6 +63,7 @@ test("billing and email configuration require all production credentials", () =>
   withProductionEnvironment(() => {
     assert.equal(stripeBillingConfigured(), true);
     assert.equal(playBillingConfigured(), true);
+    assert.equal(playRtdnConfigured(), true);
     assert.equal(emailDeliveryConfigured(), true);
     assert.equal(paidBillingConfigured(), true);
     assert.deepEqual(productionBlockers(), []);
@@ -73,6 +78,8 @@ test("billing and email configuration require all production credentials", () =>
       client_email: "stockr@example.iam.gserviceaccount.com",
       private_key: "-----BEGIN PRIVATE KEY-----\\ntest-key\\n-----END PRIVATE KEY-----",
     }),
+    STOCKR_PLAY_RTDN_AUDIENCE: "https://stockr.example.com/api/billing/play/rtdn",
+    STOCKR_PLAY_RTDN_SERVICE_ACCOUNT: "pubsub-push@example.iam.gserviceaccount.com",
     RESEND_API_KEY: "re_test_placeholder",
     RESEND_FROM: "Stockr <stockr@example.com>",
   });
