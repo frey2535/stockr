@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { isNativeAndroid, purchasePlayPlan, restorePlayPurchases } from "@/lib/play-billing";
+import { acknowledgePlayPurchase, isNativeAndroid, purchasePlayPlan, restorePlayPurchases } from "@/lib/play-billing";
 import { PLANS } from "@/lib/plans";
 import { useStore } from "@/lib/store";
 import type { Account, PlanId } from "@/lib/types";
@@ -78,7 +78,7 @@ function BillingPageInner() {
     );
   };
 
-  const redeemPlay = async (productId: string, purchaseToken: string) => {
+  const redeemPlay = async (productId: string, purchaseToken: string, acknowledged = false) => {
     const response = await fetch("/api/billing/play", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-stockr-client": "play" },
@@ -86,6 +86,14 @@ function BillingPageInner() {
     });
     const data = (await response.json().catch(() => null)) as { error?: string; account?: Account } | null;
     if (!response.ok) throw new Error(data?.error || "Could not apply the Play purchase.");
+    if (nativePlay && !acknowledged) {
+      try {
+        await acknowledgePlayPurchase(purchaseToken);
+      } catch (error) {
+        console.error("Google Play purchase was applied but acknowledgement failed", error);
+        toast.message("Purchase applied. Google Play acknowledgement will be retried when you restore purchases.");
+      }
+    }
     applyAccount(data?.account);
     toast.success("Google Play purchase applied.");
   };
@@ -99,7 +107,7 @@ function BillingPageInner() {
     try {
       if (nativePlay) {
         const purchase = await purchasePlayPlan(plan);
-        await redeemPlay(purchase.productId, purchase.purchaseToken);
+        await redeemPlay(purchase.productId, purchase.purchaseToken, purchase.acknowledged);
       } else {
         toast.error("Google Play Billing is available in the Android app. Use card checkout on the PWA.");
       }
