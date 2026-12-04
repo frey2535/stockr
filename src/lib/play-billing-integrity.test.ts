@@ -29,5 +29,5 @@ test("Android purchase flow does not fall back to one-time in-app products", () 
 
 test("Google Play purchase tokens can belong to only one company", () => {
   assert.match(ownershipMigration, /create unique index if not exists stockr_play_purchase_token_unique_idx/);
-  assert.match(ownershipMigration, /having count\(\) > 1/);
+  assert.match(ownershipMigration, /having count\(\*\) > 1/);
 });
