@@ -822,10 +822,10 @@ async function expirePlayPlan(company: CompanyRow) {
   return { ...company, plan: "starter" as PlanId, plan_status: "active" as const };
 }
 
-export async function setCompanyPlan(companyId: string, plan: PlanId) {
+export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
   const { error } = await getSupabaseAdmin()
     .from("stockr_companies")
-    .update({ plan, plan_status: "active" })
+    .update({ plan, plan_status: status })
     .eq("id", companyId);
   throwIfError(error, "Update plan");
 }
