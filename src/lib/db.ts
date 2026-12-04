@@ -41,6 +41,8 @@ type Adapter = {
     input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
   ) => Promise<void>;
   clearStripeSubscription: (companyId: string, subscriptionId: string) => Promise<void>;
+  findCompanyByPlayPurchaseToken: (purchaseToken: string) => Promise<{ companyId: string; productId: string; plan: PlanId } | null>;
+  clearPlayPurchase: (companyId: string, purchaseToken: string) => Promise<void>;
   setPlayPurchase?: (
     companyId: string,
     input: { productId: string; purchaseToken: string; expiresAt?: string | null },
@@ -170,6 +172,14 @@ export async function setStripeSubscription(
 
 export async function clearStripeSubscription(companyId: string, subscriptionId: string) {
   return (await loadAdapter()).clearStripeSubscription(companyId, subscriptionId);
+}
+
+export async function findCompanyByPlayPurchaseToken(purchaseToken: string) {
+  return (await loadAdapter()).findCompanyByPlayPurchaseToken(purchaseToken);
+}
+
+export async function clearPlayPurchase(companyId: string, purchaseToken: string) {
+  return (await loadAdapter()).clearPlayPurchase(companyId, purchaseToken);
 }
 
 export async function setPlayPurchase(
