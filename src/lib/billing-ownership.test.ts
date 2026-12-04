@@ -31,5 +31,6 @@ test("out-of-order Stripe webhooks cannot replace a newer company subscription",
 test("permanent workspace deletion cancels subscriptions before deleting data", () => {
   assert.match(deletion, /stripe\.subscriptions\.cancel/);
   assert.match(deletion, /cancelPlaySubscription/);
-  assert.ok(deletion.indexOf("cancelPlaySubscription") < deletion.indexOf("deleteCompanyWorkspace"));
+  const handler = deletion.slice(deletion.indexOf("export async function POST"));
+  assert.ok(handler.indexOf("cancelPlaySubscription(") < handler.indexOf("deleteCompanyWorkspace("));
 });
