@@ -28,7 +28,7 @@ type Adapter = {
     email: string,
     password: string,
   ) => { userId: string; companyId: string } | null | Promise<{ userId: string; companyId: string } | null>;
-  setCompanyPlan: (companyId: string, plan: PlanId) => void | Promise<void>;
+  setCompanyPlan: (companyId: string, plan: PlanId, status?: "trialing" | "active" | "past_due") => void | Promise<void>;
   setPlayPurchase?: (
     companyId: string,
     input: { productId: string; purchaseToken: string; expiresAt?: string | null },
@@ -141,8 +141,8 @@ export async function verifyPassword(email: string, password: string) {
   return (await loadAdapter()).verifyPassword(email, password);
 }
 
-export async function setCompanyPlan(companyId: string, plan: PlanId) {
-  return (await loadAdapter()).setCompanyPlan(companyId, plan);
+export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
+  return (await loadAdapter()).setCompanyPlan(companyId, plan, status);
 }
 
 export async function setPlayPurchase(
