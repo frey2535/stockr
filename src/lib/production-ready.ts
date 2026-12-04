@@ -43,6 +43,13 @@ export function emailDeliveryConfigured() {
   );
 }
 
+export function playRtdnConfigured() {
+  return Boolean(
+    process.env.STOCKR_PLAY_RTDN_AUDIENCE?.trim() &&
+      process.env.STOCKR_PLAY_RTDN_SERVICE_ACCOUNT?.trim().includes("@"),
+  );
+}
+
 export function paidBillingConfigured() {
   return stripeBillingConfigured() && playBillingConfigured();
 }
@@ -62,6 +69,9 @@ export function productionBlockers() {
   }
   if (hosted && !playBillingConfigured()) {
     blockers.push("Google Play billing is not configured with a valid service-account private key.");
+  }
+  if (hosted && !playRtdnConfigured()) {
+    blockers.push("Google Play real-time developer notifications are not configured with an authenticated Pub/Sub push audience and service account.");
   }
   if (hosted && !emailDeliveryConfigured()) {
     blockers.push("Transactional email is not configured. Set a Resend API key and verified sender address.");
