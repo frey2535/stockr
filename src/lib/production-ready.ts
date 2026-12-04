@@ -12,23 +12,35 @@ export function playBillingConfigured() {
   if (!raw) return false;
   try {
     const credentials = JSON.parse(raw) as { client_email?: string; private_key?: string };
-    return Boolean(credentials.client_email?.trim() && credentials.private_key?.trim());
+    return Boolean(
+      credentials.client_email?.trim() &&
+        credentials.client_email.includes("@") &&
+        credentials.private_key?.includes("-----BEGIN PRIVATE KEY-----") &&
+        credentials.private_key.includes("-----END PRIVATE KEY-----"),
+    );
   } catch {
     return false;
   }
 }
 
 export function stripeBillingConfigured() {
+  const secret = process.env.STRIPE_SECRET_KEY?.trim() || "";
+  const webhook = process.env.STRIPE_WEBHOOK_SECRET?.trim() || "";
+  const pro = process.env.STRIPE_PRICE_PRO?.trim() || "";
+  const fleet = process.env.STRIPE_PRICE_FLEET?.trim() || "";
   return Boolean(
-    process.env.STRIPE_SECRET_KEY?.trim() &&
-      process.env.STRIPE_WEBHOOK_SECRET?.trim() &&
-      process.env.STRIPE_PRICE_PRO?.trim() &&
-      process.env.STRIPE_PRICE_FLEET?.trim(),
+    secret.startsWith("sk_live_") &&
+      webhook.startsWith("whsec_") &&
+      pro.startsWith("price_") &&
+      fleet.startsWith("price_"),
   );
 }
 
 export function emailDeliveryConfigured() {
-  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.RESEND_FROM?.trim());
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim().startsWith("re_") &&
+      process.env.RESEND_FROM?.trim().includes("@"),
+  );
 }
 
 export function paidBillingConfigured() {
@@ -46,13 +58,13 @@ export function productionBlockers() {
     blockers.push("Supabase is not configured.");
   }
   if (hosted && !stripeBillingConfigured()) {
-    blockers.push("Stripe web billing is incomplete. Configure the secret key, webhook secret, and both plan price IDs.");
+    blockers.push("Stripe web billing is incomplete or is using non-live credentials. Configure the live secret key, webhook secret, and both live plan price IDs.");
   }
   if (hosted && !playBillingConfigured()) {
-    blockers.push("Google Play billing is not configured with a valid service account.");
+    blockers.push("Google Play billing is not configured with a valid service-account private key.");
   }
   if (hosted && !emailDeliveryConfigured()) {
-    blockers.push("Transactional email is not configured. Set RESEND_API_KEY and RESEND_FROM.");
+    blockers.push("Transactional email is not configured. Set a Resend API key and verified sender address.");
   }
   if (
     hosted &&
