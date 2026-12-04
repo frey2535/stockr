@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const checkout = readFileSync(new URL("../app/api/billing/checkout/route.ts", import.meta.url), "utf8");
 const portal = readFileSync(new URL("../app/api/billing/portal/route.ts", import.meta.url), "utf8");
+const confirm = readFileSync(new URL("../app/api/billing/confirm/route.ts", import.meta.url), "utf8");
 const webhook = readFileSync(new URL("../app/api/billing/webhook/route.ts", import.meta.url), "utf8");
 const deletion = readFileSync(new URL("../app/api/account/delete/route.ts", import.meta.url), "utf8");
 const migration = readFileSync(
@@ -33,4 +34,11 @@ test("permanent workspace deletion cancels subscriptions before deleting data", 
   assert.match(deletion, /cancelPlaySubscription/);
   const handler = deletion.slice(deletion.indexOf("export async function POST"));
   assert.ok(handler.indexOf("cancelPlaySubscription(") < handler.indexOf("deleteCompanyWorkspace("));
+});
+
+
+test("checkout confirmation requires the same company and persists the subscription ID", () => {
+  assert.match(confirm, /session\.metadata\?\.companyId !== account\.company\.id/);
+  assert.match(confirm, /subscription\.metadata\?\.companyId !== account\.company\.id/);
+  assert.match(confirm, /setStripeSubscription\(account\.company\.id/);
 });
