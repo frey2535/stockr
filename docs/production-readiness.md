@@ -9,7 +9,8 @@ Apply the database SQL in the Stockr Supabase project, in this order:
 1. `supabase/schema.sql`
 2. `supabase/migrations/20261004_supplier_intelligence.sql`
 3. `supabase/migrations/20261204_password_reset_security.sql`
-4. `supabase/migrations/20261204_production_health_gate.sql`
+4. `supabase/migrations/20261204_play_purchase_ownership.sql`
+5. `supabase/migrations/20261204_production_health_gate.sql`
 
 The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The two December migrations add one-time password reset/session revocation and the production health probe.
 
