@@ -903,6 +903,50 @@ export async function setCompanyPlan(companyId: string, plan: PlanId, status: "t
   throwIfError(error, "Update plan");
 }
 
+export async function getCompanyBilling(companyId: string) {
+  const { data, error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .select("stripe_customer_id, stripe_subscription_id, play_purchase_token, play_expires_at")
+    .eq("id", companyId)
+    .maybeSingle();
+  throwIfError(error, "Load company billing");
+  return {
+    stripeCustomerId: data?.stripe_customer_id ? String(data.stripe_customer_id) : null,
+    stripeSubscriptionId: data?.stripe_subscription_id ? String(data.stripe_subscription_id) : null,
+    playPurchaseToken: data?.play_purchase_token ? String(data.play_purchase_token) : null,
+    playExpiresAt: data?.play_expires_at ? String(data.play_expires_at) : null,
+  };
+}
+
+export async function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      stripe_customer_id: input.customerId,
+      stripe_subscription_id: input.subscriptionId,
+      plan: input.plan,
+      plan_status: input.status,
+    })
+    .eq("id", companyId);
+  throwIfError(error, "Save Stripe subscription");
+}
+
+export async function clearStripeSubscription(companyId: string, subscriptionId: string) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      stripe_subscription_id: null,
+      plan: "starter",
+      plan_status: "past_due",
+    })
+    .eq("id", companyId)
+    .eq("stripe_subscription_id", subscriptionId);
+  throwIfError(error, "Clear Stripe subscription");
+}
+
 export async function updateCompanyName(companyId: string, name: string) {
   const { error } = await getSupabaseAdmin().from("stockr_companies").update({ name }).eq("id", companyId);
   throwIfError(error, "Rename company");
