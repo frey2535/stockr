@@ -6,6 +6,7 @@ import { planLimitError } from "./plans";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { selectAllForCompany, selectAllMatching } from "./supabase-page";
 import { tokenLookup } from "./token-lookup";
+import { verifyPlaySubscription } from "./play-server";
 import { uid } from "./id";
 import { pickBuildrSsoCompany, shouldPersistBuildrLink } from "./buildr-sso-identity";
 import {
@@ -58,6 +59,7 @@ type CompanyRow = {
   play_product_id?: string | null;
   play_purchase_token?: string | null;
   play_expires_at?: string | null;
+  play_last_checked_at?: string | null;
 };
 
 type SessionRow = {
@@ -805,6 +807,7 @@ export async function setPlayPurchase(
       play_product_id: input.productId,
       play_purchase_token: input.purchaseToken,
       play_expires_at: input.expiresAt || null,
+      play_last_checked_at: new Date().toISOString(),
     })
     .eq("id", companyId);
   if (error && (/stockr_play_purchase_token_unique_idx/i.test(error.message) || (error as { code?: string }).code === "23505")) {
@@ -813,16 +816,83 @@ export async function setPlayPurchase(
   throwIfError(error, "Save Play purchase");
 }
 
+async function downgradeExpiredPlayPlan(company: CompanyRow) {
+  await setCompanyPlan(company.id, "starter");
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      play_product_id: null,
+      play_purchase_token: null,
+      play_expires_at: null,
+      play_last_checked_at: null,
+    })
+    .eq("id", company.id);
+  throwIfError(error, "Clear expired Google Play purchase");
+  return {
+    ...company,
+    plan: "starter" as PlanId,
+    plan_status: "active" as const,
+    play_product_id: null,
+    play_purchase_token: null,
+    play_expires_at: null,
+    play_last_checked_at: null,
+  };
+}
+
 async function expirePlayPlan(company: CompanyRow) {
   if (!company.play_purchase_token || !company.play_expires_at) return company;
-  if (new Date(company.play_expires_at).getTime() > Date.now()) return company;
-  if (company.plan === "starter") return company;
-  await setCompanyPlan(company.id, "starter");
-  await getSupabaseAdmin()
-    .from("stockr_companies")
-    .update({ play_product_id: null, play_purchase_token: null, play_expires_at: null })
-    .eq("id", company.id);
-  return { ...company, plan: "starter" as PlanId, plan_status: "active" as const };
+
+  const now = Date.now();
+  const expiry = new Date(company.play_expires_at).getTime();
+  if (!Number.isFinite(expiry) || expiry > now) return company;
+
+  const graceExpired = now > expiry + 72 * 60 * 60 * 1000;
+  const lastChecked = company.play_last_checked_at
+    ? new Date(company.play_last_checked_at).getTime()
+    : 0;
+  const recentlyChecked = Number.isFinite(lastChecked) && now - lastChecked < 15 * 60 * 1000;
+
+  if (recentlyChecked) {
+    if (graceExpired) return downgradeExpiredPlayPlan(company);
+    return { ...company, plan_status: "past_due" as const };
+  }
+
+  try {
+    const verified = await verifyPlaySubscription(
+      String(company.play_product_id || ""),
+      company.play_purchase_token,
+    );
+    if (verified.ok && !verified.unverified && verified.expiresAt) {
+      const { error } = await getSupabaseAdmin()
+        .from("stockr_companies")
+        .update({
+          play_expires_at: verified.expiresAt,
+          play_last_checked_at: new Date().toISOString(),
+          plan_status: "active",
+        })
+        .eq("id", company.id);
+      throwIfError(error, "Refresh Google Play subscription expiry");
+      return {
+        ...company,
+        play_expires_at: verified.expiresAt,
+        play_last_checked_at: new Date().toISOString(),
+        plan_status: "active" as const,
+      };
+    }
+    if (!verified.ok) return downgradeExpiredPlayPlan(company);
+  } catch (error) {
+    console.error("Google Play renewal verification failed", error);
+    const checkedAt = new Date().toISOString();
+    if (graceExpired) return downgradeExpiredPlayPlan(company);
+    const { error: updateError } = await getSupabaseAdmin()
+      .from("stockr_companies")
+      .update({ play_last_checked_at: checkedAt, plan_status: "past_due" })
+      .eq("id", company.id);
+    throwIfError(updateError, "Record Google Play renewal verification");
+    return { ...company, play_last_checked_at: checkedAt, plan_status: "past_due" as const };
+  }
+
+  return company;
 }
 
 export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
