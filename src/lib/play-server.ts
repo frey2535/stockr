@@ -58,13 +58,13 @@ export async function verifyPlaySubscription(
   }
 
   const encoded = encodeURIComponent(purchaseToken);
-  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}`;
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptionsv2/tokens/${encoded}`;
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const body = (await response.json().catch(() => null)) as {
-    paymentState?: number;
-    expiryTimeMillis?: string;
+    subscriptionState?: string;
+    lineItems?: Array<{ productId?: string; expiryTime?: string }>;
   } | null;
 
   if (response.status === 429 || response.status >= 500 || response.status === 401 || response.status === 403) {
@@ -74,10 +74,15 @@ export async function verifyPlaySubscription(
     return { ok: false, error: "Google Play did not recognize an active Stockr subscription." };
   }
 
-  const expiryMillis = Number(body.expiryTimeMillis || 0);
-  const paid = body.paymentState === 1 || body.paymentState === 2;
-  if (!paid || !Number.isFinite(expiryMillis) || expiryMillis <= Date.now()) {
-    return { ok: false, error: "Google Play subscription is pending, expired, or not paid." };
+  const item = body.lineItems?.find((line) => line.productId === productId);
+  const expiryMillis = item?.expiryTime ? new Date(item.expiryTime).getTime() : 0;
+  const stateAllowsAccess = [
+    "SUBSCRIPTION_STATE_ACTIVE",
+    "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+    "SUBSCRIPTION_STATE_CANCELED",
+  ].includes(String(body.subscriptionState || ""));
+  if (!stateAllowsAccess || !Number.isFinite(expiryMillis) || expiryMillis <= Date.now()) {
+    return { ok: false, error: "Google Play subscription is pending, on hold, expired, or not paid." };
   }
 
   return {
@@ -93,10 +98,14 @@ export async function cancelPlaySubscription(productId: string, purchaseToken: s
   const accessToken = await googleAccessToken();
   if (!accessToken) throw new Error("Google Play server credentials are unavailable; the subscription was not cancelled.");
   const encoded = encodeURIComponent(purchaseToken);
-  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}:cancel`;
+  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptionsv2/tokens/${encoded}:cancel`;
   const response = await fetch(url, {
     method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({}),
   });
   if (!response.ok) {
     throw new Error(`Google Play could not cancel this subscription (HTTP ${response.status}).`);
