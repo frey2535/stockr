@@ -45,7 +45,7 @@ async function googleAccessToken() {
   return data?.access_token || null;
 }
 
-async function verifyPlayPurchase(productId: string, token: string, packageName: string) {
+async function verifyPlayPurchase(productId: string, token: string) {
   const accessToken = await googleAccessToken();
   if (!accessToken) {
     if (allowUnverifiedPlay()) return { ok: true, unverified: true };
@@ -53,8 +53,8 @@ async function verifyPlayPurchase(productId: string, token: string, packageName:
   }
   const encoded = encodeURIComponent(token);
   const urls = [
-    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/subscriptions/${productId}/tokens/${encoded}`,
-    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/products/${productId}/tokens/${encoded}`,
+    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/subscriptions/${productId}/tokens/${encoded}`,
+    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE}/purchases/products/${productId}/tokens/${encoded}`,
   ];
   for (const url of urls) {
     const response = await fetch(url, {
@@ -67,9 +67,10 @@ async function verifyPlayPurchase(productId: string, token: string, packageName:
       acknowledgementState?: number;
     } | null;
     if (!response.ok || !body) continue;
-    const paid = body.paymentState === 1 || body.purchaseState === 0;
-    const unexpired = !body.expiryTimeMillis || Number(body.expiryTimeMillis) > Date.now();
-    if (paid && unexpired) {
+    const paid = body.paymentState === 1 || body.paymentState === 2 || body.purchaseState === 0;
+    const hasValidExpiry =
+      body.expiryTimeMillis == null || Number(body.expiryTimeMillis) > Date.now();
+    if (paid && hasValidExpiry) {
       return {
         ok: true,
         unverified: false,
@@ -92,7 +93,6 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     productId?: string;
     purchaseToken?: string;
-    packageName?: string;
   } | null;
   const productId = body?.productId?.trim() || "";
   const purchaseToken = body?.purchaseToken?.trim() || "";
@@ -104,11 +104,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A Play purchase token is required." }, { status: 400 });
   }
 
-  const verified = await verifyPlayPurchase(
-    productId,
-    purchaseToken,
-    body?.packageName || PLAY_PACKAGE,
-  );
+  const verified = await verifyPlayPurchase(productId, purchaseToken);
   if (!verified.ok) {
     return NextResponse.json({ error: verified.error }, { status: 400 });
   }
