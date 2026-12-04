@@ -95,7 +95,8 @@ begin
   select coalesce(array_agg(t.name), array[]::text[])
     into missing_columns
     from unnest(array[
-      'play_product_id','play_purchase_token','play_expires_at','play_last_checked_at'
+      'play_product_id','play_purchase_token','play_expires_at','play_last_checked_at',
+      'stripe_customer_id','stripe_subscription_id'
     ]) as t(name)
    where not exists (
      select 1 from information_schema.columns col
@@ -104,11 +105,13 @@ begin
         and col.column_name = t.name
    );
 
-  select case
-    when to_regclass('public.stockr_play_purchase_token_unique_idx') is null
-      then array['stockr_play_purchase_token_unique_idx']::text[]
-    else array[]::text[]
-  end into missing_indexes;
+  select coalesce(array_agg(t.name), array[]::text[])
+    into missing_indexes
+    from unnest(array[
+      'stockr_play_purchase_token_unique_idx',
+      'stockr_stripe_subscription_unique_idx'
+    ]) as t(name)
+   where to_regclass(format('public.%I', t.name)) is null;
 
   return jsonb_build_object(
     'ok',
