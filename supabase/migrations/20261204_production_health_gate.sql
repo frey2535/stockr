@@ -27,7 +27,8 @@ declare
     'stockr_receive_purchase_order','stockr_receive_purchase_order_once',
     'stockr_dashboard_summary','stockr_create_inventory_reservation',
     'stockr_submit_cycle_count_once','stockr_set_cycle_count_line',
-    'stockr_catalog_facets','stockr_reports_summary','stockr_import_catalog_batch'
+    'stockr_catalog_facets','stockr_reports_summary','stockr_import_catalog_batch',
+    'stockr_consume_password_reset'
   ];
   missing_tables text[];
   missing_functions text[];
