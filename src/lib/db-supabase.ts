@@ -906,13 +906,14 @@ export async function setCompanyPlan(companyId: string, plan: PlanId, status: "t
 export async function getCompanyBilling(companyId: string) {
   const { data, error } = await getSupabaseAdmin()
     .from("stockr_companies")
-    .select("stripe_customer_id, stripe_subscription_id, play_purchase_token, play_expires_at")
+    .select("stripe_customer_id, stripe_subscription_id, play_product_id, play_purchase_token, play_expires_at")
     .eq("id", companyId)
     .maybeSingle();
   throwIfError(error, "Load company billing");
   return {
     stripeCustomerId: data?.stripe_customer_id ? String(data.stripe_customer_id) : null,
     stripeSubscriptionId: data?.stripe_subscription_id ? String(data.stripe_subscription_id) : null,
+    playProductId: data?.play_product_id ? String(data.play_product_id) : null,
     playPurchaseToken: data?.play_purchase_token ? String(data.play_purchase_token) : null,
     playExpiresAt: data?.play_expires_at ? String(data.play_expires_at) : null,
   };
