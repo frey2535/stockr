@@ -681,6 +681,12 @@ export default function ScannerPage() {
         </div>
       ) : null}
 
+      {legacyQueued > 0 ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {legacyQueued} offline scan{legacyQueued === 1 ? "" : "s"} from an older app version could not be matched to a company and were not synced. Review and re-enter them in the correct company workspace to avoid posting stock to the wrong company.
+        </div>
+      ) : null}
+
       <VoiceAssistant onTranscript={runVoice} />
 
       <Card>
