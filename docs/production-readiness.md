@@ -1,29 +1,47 @@
 # Stockr production-readiness rollout
 
-This branch hardens the highest-risk multi-contractor paths before a broad rollout.
+This document is the release checklist for deploying Stockr to independent customer companies. A successful build is not a production certification.
 
-## Required production migration
+## Required production database setup
 
-Run the latest `supabase/schema.sql` in the Stockr Supabase project before deploying this application build. The application intentionally refuses Supabase inventory mutations when the atomic `stockr_apply_inventory_action` RPC is missing instead of falling back to a race-prone read/modify/write path.
+Apply the database SQL in the Stockr Supabase project, in this order:
+
+1. `supabase/schema.sql`
+2. `supabase/migrations/20261004_supplier_intelligence.sql`
+3. `supabase/migrations/20261204_password_reset_security.sql`
+4. `supabase/migrations/20261204_production_health_gate.sql`
+
+The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The two December migrations add one-time password reset/session revocation and the production health probe.
+
+After applying SQL, call `GET /api/ready`. It must return HTTP 200 with `ok: true`, no missing tables, no missing functions, and no tables missing row-level security.
 
 ## Release gates
 
-- CI must pass on the production-readiness PR.
-- Verify two unrelated test companies cannot read or mutate each other's IDs through inventory, materials, locations, field ops, purchase orders, projects, tools, or workspace switching.
+- CI must pass layout checks, all automated tests, ESLint, TypeScript compilation, and the production build.
+- Verify two unrelated staging companies cannot read or mutate each other's inventory, materials, locations, tools, purchase orders, projects, supplier records, requests, or reports.
+- Run `supabase/tests/stockr_tenant_isolation.sql` against a disposable/staging Stockr database.
 - Verify simultaneous USE operations cannot drive stock negative.
 - Verify simultaneous TRANSFER operations debit the source and credit the destination exactly once and create one activity row per successful action.
-- Verify viewer accounts cannot mutate data.
-- Verify technicians can use/transfer inventory and submit material requests but cannot alter company setup.
-- Verify foremen can perform field/restock work without company-admin access.
-- Verify warehouse managers and inventory admins can perform their assigned operational controls.
+- Verify replayed inventory and purchase-order receiving requests with the same operation key do not duplicate stock.
+- Verify viewer accounts cannot mutate data; technicians can request material; foremen can perform their permitted field operations; warehouse managers can receive but cannot authorize purchasing; inventory admins can manage purchasing.
 - Verify a zero physical cycle count clears an inventory row correctly.
-- Verify new-company signup creates an isolated empty Starter workspace and invite joins honor seat limits.
-- Verify Stripe webhook signing and production price IDs before charging outside beta.
+- Verify new-company signup creates an isolated empty Starter workspace and invite joins honor seat limits under concurrent requests.
+- Verify Stripe live checkout, webhook reconciliation, failed payment, cancellation, trial and renewal lifecycle.
+- Verify Google Play purchase verification, restore, renewal, expiry and cancellation against the Stockr package.
+- Verify password reset links are single-use and revoke all existing sessions.
+- Verify transactional email delivery with the production sender domain.
+- Verify backup/restore from a real backup, including a full restore into a separate staging project.
+- Load test concurrent users across multiple tenants using production-like catalog sizes and transaction volume.
+- Test the primary workflows on supported iOS/Android devices, low-bandwidth connections, and after app upgrades.
 
-## Still required before unrestricted rollout
+## Current known release blockers
 
-- Automated live-database tenant-isolation suite against a staging Supabase project.
-- Tested backup/restore drill.
-- Offline local inventory mirror and conflict-safe synchronization.
-- Soft-delete/archive policy for destructive catalog/location administration.
-- Load test with concurrent users across multiple tenants.
+- A live staging Supabase project has not been exercised by this chat. Cross-tenant, concurrent transaction, RLS, billing and restore tests must run against the actual staging database.
+- The production health SQL migrations must be applied before the health endpoint can pass.
+- A verified backup/restore drill and representative concurrent load test have not been performed.
+- Offline inventory changes are not yet a verified conflict-safe synchronization workflow. Do not promise offline writes to customers until they are implemented and tested.
+- Customer support, incident response, data retention, privacy terms, service-level commitments and onboarding material need business-owner approval before a broad commercial launch.
+
+## Release policy
+
+Do not merge/deploy for unrestricted commercial use until every release gate above is evidenced. Do not use real customer inventory as a test fixture. Use separate staging companies and disposable test data.
