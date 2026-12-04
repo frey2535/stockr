@@ -863,22 +863,20 @@ export async function createPasswordReset(email: string) {
 
 export async function consumePasswordReset(token: string, password: string) {
   const supabase = getSupabaseAdmin();
-  const lookup = await supabase.from("stockr_password_resets").select("*").eq("token_lookup", tokenLookup(token)).maybeSingle();
-  throwIfError(lookup.error, "Look up password reset");
-  let row = lookup.data;
-  if (!row) {
-    const { data, error } = await supabase.from("stockr_password_resets").select("*").is("token_lookup", null);
-    throwIfError(error, "Look up password reset");
-    row = (data || []).find((item) => bcrypt.compareSync(token, String(item.token_hash || ""))) || null;
+  const passwordHash = bcrypt.hashSync(password, 12);
+  const { data, error } = await supabase.rpc("stockr_consume_password_reset", {
+    p_token_lookup: tokenLookup(token),
+    p_password_hash: passwordHash,
+  });
+  if (error) {
+    if (/stockr_consume_password_reset|does not exist|schema cache/i.test(error.message)) {
+      throw new Error(
+        "Password reset security migration is required. The reset was not applied; ask an administrator to upgrade the Stockr database.",
+      );
+    }
+    throwIfError(error, "Consume password reset");
   }
-  if (!row || new Date(String(row.expires_at)).getTime() < Date.now()) {
-    return { error: "That reset link is invalid or expired." };
-  }
-  if (row.token_hash && !bcrypt.compareSync(token, String(row.token_hash))) {
-    return { error: "That reset link is invalid or expired." };
-  }
-  await setUserPassword(String(row.user_id), password);
-  await supabase.from("stockr_password_resets").delete().eq("id", row.id);
+  if (data !== true) return { error: "That reset link is invalid or expired." };
   return { ok: true as const };
 }
 
