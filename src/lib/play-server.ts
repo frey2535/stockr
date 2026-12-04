@@ -41,7 +41,9 @@ async function googleAccessToken() {
     }),
   });
   const data = (await response.json().catch(() => null)) as { access_token?: string } | null;
-  return data?.access_token || null;
+  if (!response.ok) throw new Error(`Google OAuth token request failed with HTTP ${response.status}.`);
+  if (!data?.access_token) throw new Error("Google OAuth did not return an access token.");
+  return data.access_token;
 }
 
 /** Verify only a Stockr subscription. One-time products must never grant a recurring plan. */
@@ -65,6 +67,9 @@ export async function verifyPlaySubscription(
     expiryTimeMillis?: string;
   } | null;
 
+  if (response.status === 429 || response.status >= 500 || response.status === 401 || response.status === 403) {
+    throw new Error(`Google Play subscription verification temporarily failed with HTTP ${response.status}.`);
+  }
   if (!response.ok || !body) {
     return { ok: false, error: "Google Play did not recognize an active Stockr subscription." };
   }
