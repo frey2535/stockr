@@ -65,13 +65,13 @@ test("billing and email configuration require all production credentials", () =>
   }, {
     NEXT_PUBLIC_SUPABASE_URL: "https://stockr-test.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
-    STRIPE_SECRET_KEY: "sk_test_placeholder",
+    STRIPE_SECRET_KEY: "sk_live_placeholder",
     STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
     STRIPE_PRICE_PRO: "price_pro",
     STRIPE_PRICE_FLEET: "price_fleet",
     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({
       client_email: "stockr@example.iam.gserviceaccount.com",
-      private_key: "test-private-key",
+      private_key: "-----BEGIN PRIVATE KEY-----\\ntest-key\\n-----END PRIVATE KEY-----",
     }),
     RESEND_API_KEY: "re_test_placeholder",
     RESEND_FROM: "Stockr <stockr@example.com>",
@@ -83,5 +83,18 @@ test("invalid Google Play service-account JSON is rejected", () => {
     assert.equal(playBillingConfigured(), false);
   }, {
     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: "{not-json",
+  });
+});
+
+
+test("production refuses Stripe test-mode keys", () => {
+  withProductionEnvironment(() => {
+    assert.equal(stripeBillingConfigured(), false);
+    assert.ok(productionBlockers().some((row) => /non-live credentials/i.test(row)));
+  }, {
+    STRIPE_SECRET_KEY: "sk_test_placeholder",
+    STRIPE_WEBHOOK_SECRET: "whsec_test",
+    STRIPE_PRICE_PRO: "price_pro",
+    STRIPE_PRICE_FLEET: "price_fleet",
   });
 });
