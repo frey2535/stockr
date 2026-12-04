@@ -62,11 +62,23 @@ async function syncSubscription(stripe: Stripe, value: string | Stripe.Subscript
     return;
   }
 
-  if (existing.stripeSubscriptionId === subscription.id) {
-    await clearStripeSubscription(companyId, subscription.id);
-  } else if (!existing.stripeSubscriptionId) {
-    await setCompanyPlan(companyId, "starter", "past_due");
+  if (subscription.status === "canceled" || subscription.status === "incomplete_expired") {
+    if (existing.stripeSubscriptionId === subscription.id) {
+      await clearStripeSubscription(companyId, subscription.id);
+    } else if (!existing.stripeSubscriptionId) {
+      await setCompanyPlan(companyId, "starter", "past_due");
+    }
+    return;
   }
+
+  // Keep the subscription ID for payment-recovery states so another checkout
+  // cannot accidentally create a second subscription while this one is open.
+  await setStripeSubscription(companyId, {
+    customerId,
+    subscriptionId: subscription.id,
+    plan: "starter",
+    status: "past_due",
+  });
 }
 
 async function handleDeletedSubscription(subscription: Stripe.Subscription) {
