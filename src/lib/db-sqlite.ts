@@ -565,6 +565,14 @@ export async function clearStripeSubscription(companyId: string, _subscriptionId
   setCompanyPlan(companyId, "starter", "past_due");
 }
 
+export async function findCompanyByPlayPurchaseToken(_purchaseToken: string) {
+  return null;
+}
+
+export async function clearPlayPurchase(companyId: string, _purchaseToken: string) {
+  setCompanyPlan(companyId, "starter", "past_due");
+}
+
 export function updateCompanyName(companyId: string, name: string) {
   db.prepare("UPDATE companies SET name = ? WHERE id = ?").run(name, companyId);
 }
