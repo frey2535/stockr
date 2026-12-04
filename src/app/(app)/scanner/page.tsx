@@ -28,6 +28,7 @@ import {
   enqueueOfflineAction,
   flushOfflineQueue,
   readOfflineQueue,
+  readLegacyOfflineQueueCount,
   readScannerPrefs,
   writeScannerPrefs,
 } from "@/lib/offline-queue";
@@ -69,8 +70,9 @@ async function loadVoiceCatalog(transcript: string) {
 }
 
 export default function ScannerPage() {
-  const { workspace, applyAction, upsertMaterial, deleteMaterial } = useStore();
+  const { workspace, account, applyAction, upsertMaterial, deleteMaterial } = useStore();
   const { locations, projects } = workspace;
+  const offlineScope = account ? `${account.user.id}:${account.company.id}` : "";
   const defaultVan =
     locations.find((row) => row.type === "vehicle")?.id || locations[0]?.id || "";
   const [mode, setMode] = useState<"manual" | "camera">("manual");
@@ -97,7 +99,8 @@ export default function ScannerPage() {
   const [smart, setSmart] = useState("");
   const [parsedPreview, setParsedPreview] = useState<ParsedAction | null>(null);
   const [onHandByLocation, setOnHandByLocation] = useState<Record<string, number>>({});
-  const [queued, setQueued] = useState(() => readOfflineQueue().length);
+  const [queued, setQueued] = useState(() => readOfflineQueue(offlineScope).length);
+  const [legacyQueued, setLegacyQueued] = useState(() => readLegacyOfflineQueueCount());
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -113,7 +116,7 @@ export default function ScannerPage() {
       fromId: next?.fromId ?? fromId,
       toId: next?.toId ?? toId,
       project: next?.project ?? project,
-    });
+    }, offlineScope);
   };
 
   const lookup = async (code: string) => {
@@ -170,14 +173,19 @@ export default function ScannerPage() {
   };
 
   useEffect(() => {
-    const prefs = readScannerPrefs();
+    const prefs = readScannerPrefs(offlineScope);
     queueMicrotask(() => {
       if (prefs.actionType) setActionType(prefs.actionType);
       if (prefs.fromId) setFromId(prefs.fromId);
       if (prefs.toId) setToId(prefs.toId);
       if (prefs.project) setProject(prefs.project);
     });
-  }, []);
+  }, [offlineScope]);
+
+  useEffect(() => {
+    setQueued(readOfflineQueue(offlineScope).length);
+    setLegacyQueued(readLegacyOfflineQueueCount());
+  }, [offlineScope]);
 
   useEffect(() => {
     const syncOnline = () => setOnline(navigator.onLine);
@@ -190,9 +198,9 @@ export default function ScannerPage() {
   }, []);
 
   useEffect(() => {
-    if (!online) return;
+    if (!online || !offlineScope) return;
     let cancelled = false;
-    void flushOfflineQueue(applyAction).then((result) => {
+    void flushOfflineQueue(offlineScope, applyAction).then((result) => {
       if (cancelled) return;
       if (result.flushed) toast.success(`Synced ${result.flushed} offline scan${result.flushed === 1 ? "" : "s"}`);
       setQueued(result.remaining);
@@ -200,7 +208,7 @@ export default function ScannerPage() {
     return () => {
       cancelled = true;
     };
-  }, [applyAction, online]);
+  }, [applyAction, offlineScope, online]);
 
   useEffect(() => {
     if (mode !== "camera") {
@@ -275,7 +283,7 @@ export default function ScannerPage() {
   const recentProjects = (() => {
     if (typeof window === "undefined") return [] as string[];
     try {
-      return (JSON.parse(localStorage.getItem("stockr_recent_projects") || "[]") as string[]) || [];
+      return (JSON.parse(localStorage.getItem(`stockr_recent_projects:${encodeURIComponent(offlineScope)}`) || "[]") as string[]) || [];
     } catch {
       return [];
     }
@@ -283,15 +291,15 @@ export default function ScannerPage() {
 
   const commitAction = async (action: InventoryAction) => {
     if (!online || (typeof navigator !== "undefined" && !navigator.onLine)) {
-      enqueueOfflineAction(action);
-      setQueued(readOfflineQueue().length);
+      enqueueOfflineAction(action, offlineScope);
+      setQueued(readOfflineQueue(offlineScope).length);
       toast.message("Saved offline. It will sync when you are back online.");
       return { ok: true as const, offline: true };
     }
     const result = await applyAction(action);
     if (!result.ok && result.error === "offline") {
-      enqueueOfflineAction(action);
-      setQueued(readOfflineQueue().length);
+      enqueueOfflineAction(action, offlineScope);
+      setQueued(readOfflineQueue(offlineScope).length);
       toast.message("Saved offline. It will sync when you are back online.");
       return { ok: true as const, offline: true };
     }
@@ -319,7 +327,7 @@ export default function ScannerPage() {
     }
     if (project) {
       const next = [project, ...recentProjects.filter((name) => name !== project)].slice(0, 5);
-      localStorage.setItem("stockr_recent_projects", JSON.stringify(next));
+      localStorage.setItem(`stockr_recent_projects:${encodeURIComponent(offlineScope)}`, JSON.stringify(next));
     }
     rememberPrefs();
     toast.success(`${actionVerb(actionType)} ${quantity} ${selected.name}`);
