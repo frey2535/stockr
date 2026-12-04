@@ -1,4 +1,6 @@
--- Stockr production health gate. Apply after schema.sql and all required production migrations.
+-- Stockr production health gate. Apply after schema.sql and all required
+-- production migrations. Readiness remains blocked until every critical object
+-- exists and row-level security is enabled on every tenant-owned table.
 create or replace function stockr_production_health()
 returns jsonb
 language plpgsql
@@ -14,17 +16,22 @@ declare
     'stockr_projects','stockr_tools','stockr_operation_keys','stockr_rate_limits',
     'stockr_storage_zones','stockr_storage_bins','stockr_inventory_reservations',
     'stockr_material_requests','stockr_material_request_lines',
-    'stockr_cycle_count_sessions','stockr_cycle_count_lines','stockr_password_resets'
+    'stockr_cycle_count_sessions','stockr_cycle_count_lines','stockr_password_resets',
+    'stockr_catalog_imports','stockr_price_observations','stockr_rfq_jobs',
+    'stockr_suppliers','stockr_supplier_offers','stockr_sourcing_rules'
   ];
   required_functions text[] := array[
-    'stockr_replace_company_state','stockr_rate_hit','stockr_apply_inventory_action',
-    'stockr_apply_inventory_action_once','stockr_apply_inventory_batch_once',
-    'stockr_create_purchase_order','stockr_receive_purchase_order',
+    'stockr_replace_company_state','stockr_rate_hit','stockr_bump_inventory',
+    'stockr_apply_inventory_action','stockr_apply_inventory_action_once',
+    'stockr_apply_inventory_batch_once','stockr_create_purchase_order',
+    'stockr_receive_purchase_order','stockr_receive_purchase_order_once',
     'stockr_dashboard_summary','stockr_create_inventory_reservation',
-    'stockr_submit_cycle_count_once','stockr_catalog_facets'
+    'stockr_submit_cycle_count_once','stockr_set_cycle_count_line',
+    'stockr_catalog_facets','stockr_reports_summary','stockr_import_catalog_batch'
   ];
   missing_tables text[];
   missing_functions text[];
+  missing_rls_tables text[];
 begin
   select coalesce(array_agg(t.name), array[]::text[])
     into missing_tables
@@ -40,10 +47,21 @@ begin
      where n.nspname = 'public' and p.proname = t.name
    );
 
+  select coalesce(array_agg(t.name), array[]::text[])
+    into missing_rls_tables
+    from unnest(required_tables) as t(name)
+    join pg_class c on c.oid = to_regclass(format('public.%I', t.name))
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relrowsecurity = false;
+
   return jsonb_build_object(
-    'ok', cardinality(missing_tables) = 0 and cardinality(missing_functions) = 0,
+    'ok',
+      cardinality(missing_tables) = 0
+      and cardinality(missing_functions) = 0
+      and cardinality(missing_rls_tables) = 0,
     'missing_tables', missing_tables,
     'missing_functions', missing_functions,
+    'missing_rls_tables', missing_rls_tables,
     'checked_at', now()
   );
 end;
