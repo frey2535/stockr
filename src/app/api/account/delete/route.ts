@@ -44,10 +44,12 @@ export async function POST(request: Request) {
 
     if (
       billing.playPurchaseToken &&
-      billing.playProductId &&
       billing.playExpiresAt &&
       new Date(billing.playExpiresAt).getTime() > Date.now()
     ) {
+      if (!billing.playProductId) {
+        throw new Error("The Google Play product ID is missing. Support must repair billing before deleting this workspace.");
+      }
       await cancelPlaySubscription(billing.playProductId, billing.playPurchaseToken);
     }
   } catch (error) {
