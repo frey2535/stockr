@@ -98,3 +98,10 @@ test("Buildr project synchronization is restricted to company administrators", (
   assert.match(commandAccessError("member", "replaceProjects"), /company setup/i);
   assert.match(commandAccessError("viewer", "replaceProjects"), /owner or admin/i);
 });
+
+
+test("inventory transaction history cannot be deleted by any company role", () => {
+  for (const role of ["owner", "admin", "inventory_admin", "warehouse_manager", "foreman", "technician", "member", "viewer"] as const) {
+    assert.match(commandAccessError(role, "deleteTransaction"), /history is immutable/i);
+  }
+});
