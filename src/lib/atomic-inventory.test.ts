@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inventoryOperationKey, prepareInventoryBatch } from "./inventory-operation-policy.ts";
-import { prepareQueuedAction } from "./offline-queue.ts";
+import { prepareQueuedAction, scopedStorageKey } from "./offline-queue.ts";
 
 test("bulk inventory serialization keeps the batch on one operation key", () => {
   const actions = [
@@ -64,6 +64,17 @@ test("offline queue keeps a stable operation id for replay safety", () => {
     },
     "off_456",
     "2026-10-11T00:00:00.000Z",
+    "user_a:company_a",
   );
   assert.equal(existing.operationId, "op_existing");
+});
+
+
+test("offline queue storage keys are isolated by signed-in user and company", () => {
+  const companyA = scopedStorageKey("stockr_offline_actions", "user_a:company_a");
+  const companyB = scopedStorageKey("stockr_offline_actions", "user_a:company_b");
+  const userB = scopedStorageKey("stockr_offline_actions", "user_b:company_a");
+  assert.notEqual(companyA, companyB);
+  assert.notEqual(companyA, userB);
+  assert.equal(scopedStorageKey("stockr_offline_actions", ""), "");
 });
