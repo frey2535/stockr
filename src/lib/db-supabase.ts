@@ -949,6 +949,37 @@ export async function clearStripeSubscription(companyId: string, subscriptionId:
   throwIfError(error, "Clear Stripe subscription");
 }
 
+export async function findCompanyByPlayPurchaseToken(purchaseToken: string) {
+  const { data, error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .select("id, play_product_id, plan")
+    .eq("play_purchase_token", purchaseToken)
+    .maybeSingle();
+  throwIfError(error, "Find Google Play purchase owner");
+  if (!data) return null;
+  return {
+    companyId: String(data.id),
+    productId: String(data.play_product_id || ""),
+    plan: data.plan as PlanId,
+  };
+}
+
+export async function clearPlayPurchase(companyId: string, purchaseToken: string) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      play_product_id: null,
+      play_purchase_token: null,
+      play_expires_at: null,
+      play_last_checked_at: null,
+      plan: "starter",
+      plan_status: "past_due",
+    })
+    .eq("id", companyId)
+    .eq("play_purchase_token", purchaseToken);
+  throwIfError(error, "Clear Google Play purchase");
+}
+
 export async function updateCompanyName(companyId: string, name: string) {
   const { error } = await getSupabaseAdmin().from("stockr_companies").update({ name }).eq("id", companyId);
   throwIfError(error, "Rename company");
