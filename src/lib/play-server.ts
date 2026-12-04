@@ -3,8 +3,8 @@ import { PLAY_PACKAGE } from "./play-products";
 import { allowUnverifiedPlay } from "./production";
 
 export type VerifiedPlaySubscription =
-  | { ok: true; unverified: true; expiresAt?: null }
-  | { ok: true; unverified: false; expiresAt: string }
+  | { ok: true; unverified: true; productId?: string; expiresAt?: null }
+  | { ok: true; unverified: false; productId: string; expiresAt: string }
   | { ok: false; error: string };
 
 function googleServiceJwt(credentials: { client_email: string; private_key: string; token_uri?: string }) {
@@ -48,8 +48,8 @@ async function googleAccessToken() {
 
 /** Verify only a Stockr subscription. One-time products must never grant a recurring plan. */
 export async function verifyPlaySubscription(
-  productId: string,
   purchaseToken: string,
+  expectedProductId?: string,
 ): Promise<VerifiedPlaySubscription> {
   const accessToken = await googleAccessToken();
   if (!accessToken) {
@@ -74,7 +74,10 @@ export async function verifyPlaySubscription(
     return { ok: false, error: "Google Play did not recognize an active Stockr subscription." };
   }
 
-  const item = body.lineItems?.find((line) => line.productId === productId);
+  const item = expectedProductId
+    ? body.lineItems?.find((line) => line.productId === expectedProductId)
+    : body.lineItems?.find((line) => Boolean(line.productId));
+  const productId = String(item?.productId || "");
   const expiryMillis = item?.expiryTime ? new Date(item.expiryTime).getTime() : 0;
   const stateAllowsAccess = [
     "SUBSCRIPTION_STATE_ACTIVE",
@@ -88,6 +91,7 @@ export async function verifyPlaySubscription(
   return {
     ok: true,
     unverified: false,
+    productId,
     expiresAt: new Date(expiryMillis).toISOString(),
   };
 }
