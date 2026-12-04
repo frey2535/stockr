@@ -39,7 +39,7 @@ After applying SQL, call `GET /api/ready`. It must return HTTP 200 with `ok: tru
 - A live staging Supabase project has not been exercised by this chat. Cross-tenant, concurrent transaction, RLS, billing and restore tests must run against the actual staging database.
 - The production health SQL migrations must be applied before the health endpoint can pass.
 - A verified backup/restore drill and representative concurrent load test have not been performed.
-- Offline inventory changes are not yet a verified conflict-safe synchronization workflow. Do not promise offline writes to customers until they are implemented and tested.
+- Scanner offline writes are now partitioned by signed-in user and company, and stale state writes are rejected after workspace switches. Legacy unscoped queue entries are deliberately held for manual reconciliation. Full offline replay, multi-device conflict resolution, low-connectivity recovery and device-upgrade testing remain unverified.
 - Customer support, incident response, data retention, privacy terms, service-level commitments and onboarding material need business-owner approval before a broad commercial launch.
 
 ## Release policy
