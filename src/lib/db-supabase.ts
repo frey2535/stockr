@@ -860,8 +860,8 @@ async function expirePlayPlan(company: CompanyRow) {
 
   try {
     const verified = await verifyPlaySubscription(
-      String(company.play_product_id || ""),
       company.play_purchase_token,
+      String(company.play_product_id || ""),
     );
     if (verified.ok && !verified.unverified && verified.expiresAt) {
       const { error } = await getSupabaseAdmin()
