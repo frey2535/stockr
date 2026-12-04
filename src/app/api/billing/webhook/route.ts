@@ -77,8 +77,18 @@ export async function POST(request: Request) {
     ) {
       await syncSubscription(stripe, event.data.object as Stripe.Subscription);
     } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
-      const invoice = event.data.object as Stripe.Invoice;
-      await syncSubscription(stripe, invoice.subscription);
+      const invoice = event.data.object as Stripe.Invoice & {
+        subscription?: string | Stripe.Subscription | null;
+        parent?: {
+          subscription_details?: {
+            subscription?: string | Stripe.Subscription | null;
+          } | null;
+        } | null;
+      };
+      await syncSubscription(
+        stripe,
+        invoice.subscription || invoice.parent?.subscription_details?.subscription,
+      );
     }
   } catch (error) {
     console.error("Stripe subscription reconciliation failed", error);
