@@ -78,14 +78,18 @@ export function FamilyLaunchGuard({ children }: { children: React.ReactNode }) {
   const [returnUrl, setReturnUrl] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     const fromSearch = isFamilyLaunchSearch(window.location.search);
     const fromCookie = isFamilyLaunchCookie(document.cookie);
     if (!fromSearch && !fromCookie) {
-      setState("pass");
-      return;
+      queueMicrotask(() => {
+        if (!cancelled) setState("pass");
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
-    let cancelled = false;
     const peers: FamilyLaunchInstance[] = [];
     const self: FamilyLaunchInstance = {
       id: crypto.randomUUID(),
