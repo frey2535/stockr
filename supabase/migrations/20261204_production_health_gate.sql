@@ -35,6 +35,7 @@ declare
   missing_rls_tables text[];
   insecure_functions text[];
   unsafe_policies text[];
+  missing_indexes text[];
 begin
   select coalesce(array_agg(t.name), array[]::text[])
     into missing_tables
@@ -90,18 +91,26 @@ begin
        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), 'false') <> 'false'
      );
 
+  select case
+    when to_regclass('public.stockr_play_purchase_token_unique_idx') is null
+      then array['stockr_play_purchase_token_unique_idx']::text[]
+    else array[]::text[]
+  end into missing_indexes;
+
   return jsonb_build_object(
     'ok',
       cardinality(missing_tables) = 0
       and cardinality(missing_functions) = 0
       and cardinality(missing_rls_tables) = 0
       and cardinality(insecure_functions) = 0
-      and cardinality(unsafe_policies) = 0,
+      and cardinality(unsafe_policies) = 0
+      and cardinality(missing_indexes) = 0,
     'missing_tables', missing_tables,
     'missing_functions', missing_functions,
     'missing_rls_tables', missing_rls_tables,
     'insecure_functions', insecure_functions,
     'unsafe_policies', unsafe_policies,
+    'missing_indexes', missing_indexes,
     'checked_at', now()
   );
 end;
