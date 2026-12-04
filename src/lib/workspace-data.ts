@@ -128,76 +128,72 @@ export function emptyWorkspaceShell(companyName = "New company"): WorkspaceShell
   };
 }
 
-function countOrZero(result: { count: number | null; error: { message: string } | null }, label: string) {
-  if (result.error) {
-    console.error(`Count ${label}`, result.error.message);
-    return 0;
-  }
+function countOrThrow(result: { count: number | null; error: { message: string } | null }, label: string) {
+  if (result.error) throw new Error(`Count ${label}: ${result.error.message}`);
   return result.count || 0;
 }
 
+/**
+ * Load the signed-in company's workspace shell.
+ *
+ * Database errors are deliberately propagated. Returning an empty shell on a
+ * transient database failure can make a populated company look like it has
+ * no inventory and can lead users to make unsafe operational decisions.
+ */
 export async function getWorkspaceShell(companyId: string): Promise<WorkspaceShell> {
-  try {
-    if (!isSupabaseConfigured()) {
-      return shellFromState(await getCompanyState(companyId));
-    }
-
-    const supabase = getSupabaseAdmin();
-    await ensureDayOneCatalog(companyId);
-    const [companyRes, locations, projects, codes, tools, materials, inventory, transactions, purchaseOrders] =
-      await Promise.all([
-        supabase.from("stockr_companies").select("*").eq("id", companyId).maybeSingle(),
-        selectAllForCompanySafe<Location>(supabase, "stockr_locations", companyId),
-        selectAllForCompanySafe<Project>(supabase, "stockr_projects", companyId),
-        selectAllForCompanySafe<AccessCode>(supabase, "stockr_access_codes", companyId),
-        selectAllForCompanySafe<Tool>(supabase, "stockr_tools", companyId),
-        supabase.from("stockr_materials").select("id", { count: "exact", head: true }).eq("company_id", companyId),
-        supabase.from("stockr_inventory").select("id", { count: "exact", head: true }).eq("company_id", companyId),
-        supabase.from("stockr_transactions").select("id", { count: "exact", head: true }).eq("company_id", companyId),
-        supabase.from("stockr_purchase_orders").select("id", { count: "exact", head: true }).eq("company_id", companyId),
-      ]);
-
-    if (companyRes.error) {
-      console.error("Load company", companyRes.error.message);
-    }
-    const company = companyRes.data;
-    if (!company) return emptyWorkspaceShell();
-
-    const settings: Settings = {
-      company_name: company.name || "New company",
-      logo_url: company.logo_url || "",
-      primary_color: company.primary_color || "#2563eb",
-      accent_color: company.accent_color || "#f97316",
-      buildr_linked: Boolean(company.buildr_linked),
-      buildr_company_id: company.buildr_company_id || "",
-      supplier_web_search: company.supplier_web_search !== false,
-      allow_broad_web_search: company.allow_broad_web_search !== false,
-    };
-
-    const rawProjects = projects;
-    const resolvedTools = mergeToolLists(tools, toolsFromProjects(rawProjects));
-    const stockRules = stockRulesFromProjects(rawProjects);
-
-    return {
-      settings,
-      locations,
-      projects: visibleProjects(rawProjects),
-      accessCodes: codes,
-      tools: resolvedTools,
-      stockRules,
-      counts: {
-        locations: locations.length,
-        materials: countOrZero(materials, "materials"),
-        inventoryRows: countOrZero(inventory, "inventory"),
-        transactions: countOrZero(transactions, "transactions"),
-        purchaseOrders: countOrZero(purchaseOrders, "purchase_orders"),
-        tools: resolvedTools.length,
-      },
-    };
-  } catch (error) {
-    console.error("getWorkspaceShell", error);
-    return emptyWorkspaceShell();
+  if (!isSupabaseConfigured()) {
+    return shellFromState(await getCompanyState(companyId));
   }
+
+  const supabase = getSupabaseAdmin();
+  await ensureDayOneCatalog(companyId);
+  const [companyRes, locations, projects, codes, tools, materials, inventory, transactions, purchaseOrders] =
+    await Promise.all([
+      supabase.from("stockr_companies").select("*").eq("id", companyId).maybeSingle(),
+      selectAllForCompanySafe<Location>(supabase, "stockr_locations", companyId),
+      selectAllForCompanySafe<Project>(supabase, "stockr_projects", companyId),
+      selectAllForCompanySafe<AccessCode>(supabase, "stockr_access_codes", companyId),
+      selectAllForCompanySafe<Tool>(supabase, "stockr_tools", companyId),
+      supabase.from("stockr_materials").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      supabase.from("stockr_inventory").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      supabase.from("stockr_transactions").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      supabase.from("stockr_purchase_orders").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+    ]);
+
+  if (companyRes.error) throw new Error(`Load company: ${companyRes.error.message}`);
+  const company = companyRes.data;
+  if (!company) throw new Error("Company workspace was not found.");
+
+  const settings: Settings = {
+    company_name: company.name || "New company",
+    logo_url: company.logo_url || "",
+    primary_color: company.primary_color || "#2563eb",
+    accent_color: company.accent_color || "#f97316",
+    buildr_linked: Boolean(company.buildr_linked),
+    buildr_company_id: company.buildr_company_id || "",
+    supplier_web_search: company.supplier_web_search !== false,
+    allow_broad_web_search: company.allow_broad_web_search !== false,
+  };
+
+  const resolvedTools = mergeToolLists(tools, toolsFromProjects(projects));
+  const stockRules = stockRulesFromProjects(projects);
+
+  return {
+    settings,
+    locations,
+    projects: visibleProjects(projects),
+    accessCodes: codes,
+    tools: resolvedTools,
+    stockRules,
+    counts: {
+      locations: locations.length,
+      materials: countOrThrow(materials, "materials"),
+      inventoryRows: countOrThrow(inventory, "inventory"),
+      transactions: countOrThrow(transactions, "transactions"),
+      purchaseOrders: countOrThrow(purchaseOrders, "purchase_orders"),
+      tools: resolvedTools.length,
+    },
+  };
 }
 
 export async function getDashboard(companyId: string): Promise<DashboardPayload> {

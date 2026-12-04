@@ -538,8 +538,39 @@ export function ensureBuildrSsoIdentity(input: BuildrSsoBootstrapInput) {
   return { userId: user.id, companyId, role: memberRole };
 }
 
-export function setCompanyPlan(companyId: string, plan: PlanId) {
-  db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, "active", companyId);
+export function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
+  db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, status, companyId);
+}
+
+export async function getCompanyBilling(_companyId: string) {
+  return {
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    playProductId: null,
+    playPurchaseToken: null,
+    playExpiresAt: null,
+  };
+}
+
+export async function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  void input.customerId;
+  void input.subscriptionId;
+  setCompanyPlan(companyId, input.plan, input.status);
+}
+
+export async function clearStripeSubscription(companyId: string, _subscriptionId: string) {
+  setCompanyPlan(companyId, "starter", "past_due");
+}
+
+export async function findCompanyByPlayPurchaseToken(_purchaseToken: string) {
+  return null;
+}
+
+export async function clearPlayPurchase(companyId: string, _purchaseToken: string) {
+  setCompanyPlan(companyId, "starter", "past_due");
 }
 
 export function updateCompanyName(companyId: string, name: string) {

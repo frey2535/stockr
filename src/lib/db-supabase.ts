@@ -6,6 +6,7 @@ import { planLimitError } from "./plans";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { selectAllForCompany, selectAllMatching } from "./supabase-page";
 import { tokenLookup } from "./token-lookup";
+import { verifyPlaySubscription } from "./play-server";
 import { uid } from "./id";
 import { pickBuildrSsoCompany, shouldPersistBuildrLink } from "./buildr-sso-identity";
 import {
@@ -58,6 +59,7 @@ type CompanyRow = {
   play_product_id?: string | null;
   play_purchase_token?: string | null;
   play_expires_at?: string | null;
+  play_last_checked_at?: string | null;
 };
 
 type SessionRow = {
@@ -805,29 +807,177 @@ export async function setPlayPurchase(
       play_product_id: input.productId,
       play_purchase_token: input.purchaseToken,
       play_expires_at: input.expiresAt || null,
+      play_last_checked_at: new Date().toISOString(),
     })
     .eq("id", companyId);
+  if (error && (/stockr_play_purchase_token_unique_idx/i.test(error.message) || (error as { code?: string }).code === "23505")) {
+    throw new Error("This Google Play purchase is already linked to another Stockr company. Each subscription can belong to one company workspace.");
+  }
   throwIfError(error, "Save Play purchase");
+}
+
+async function downgradeExpiredPlayPlan(company: CompanyRow) {
+  await setCompanyPlan(company.id, "starter");
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      play_product_id: null,
+      play_purchase_token: null,
+      play_expires_at: null,
+      play_last_checked_at: null,
+    })
+    .eq("id", company.id);
+  throwIfError(error, "Clear expired Google Play purchase");
+  return {
+    ...company,
+    plan: "starter" as PlanId,
+    plan_status: "active" as const,
+    play_product_id: null,
+    play_purchase_token: null,
+    play_expires_at: null,
+    play_last_checked_at: null,
+  };
 }
 
 async function expirePlayPlan(company: CompanyRow) {
   if (!company.play_purchase_token || !company.play_expires_at) return company;
-  if (new Date(company.play_expires_at).getTime() > Date.now()) return company;
-  if (company.plan === "starter") return company;
-  await setCompanyPlan(company.id, "starter");
-  await getSupabaseAdmin()
-    .from("stockr_companies")
-    .update({ play_product_id: null, play_purchase_token: null, play_expires_at: null })
-    .eq("id", company.id);
-  return { ...company, plan: "starter" as PlanId, plan_status: "active" as const };
+
+  const now = Date.now();
+  const expiry = new Date(company.play_expires_at).getTime();
+  if (!Number.isFinite(expiry)) return downgradeExpiredPlayPlan(company);
+  if (expiry > now) return company;
+
+  const graceExpired = now > expiry + 72 * 60 * 60 * 1000;
+  const lastChecked = company.play_last_checked_at
+    ? new Date(company.play_last_checked_at).getTime()
+    : 0;
+  const recentlyChecked = Number.isFinite(lastChecked) && now - lastChecked < 15 * 60 * 1000;
+
+  if (recentlyChecked) {
+    if (graceExpired) return downgradeExpiredPlayPlan(company);
+    return { ...company, plan_status: "past_due" as const };
+  }
+
+  try {
+    const verified = await verifyPlaySubscription(
+      company.play_purchase_token,
+      String(company.play_product_id || ""),
+    );
+    if (verified.ok && !verified.unverified && verified.expiresAt) {
+      const { error } = await getSupabaseAdmin()
+        .from("stockr_companies")
+        .update({
+          play_expires_at: verified.expiresAt,
+          play_last_checked_at: new Date().toISOString(),
+          plan_status: "active",
+        })
+        .eq("id", company.id);
+      throwIfError(error, "Refresh Google Play subscription expiry");
+      return {
+        ...company,
+        play_expires_at: verified.expiresAt,
+        play_last_checked_at: new Date().toISOString(),
+        plan_status: "active" as const,
+      };
+    }
+    if (!verified.ok) return downgradeExpiredPlayPlan(company);
+  } catch (error) {
+    console.error("Google Play renewal verification failed", error);
+    const checkedAt = new Date().toISOString();
+    if (graceExpired) return downgradeExpiredPlayPlan(company);
+    const { error: updateError } = await getSupabaseAdmin()
+      .from("stockr_companies")
+      .update({ play_last_checked_at: checkedAt, plan_status: "past_due" })
+      .eq("id", company.id);
+    throwIfError(updateError, "Record Google Play renewal verification");
+    return { ...company, play_last_checked_at: checkedAt, plan_status: "past_due" as const };
+  }
+
+  return company;
 }
 
-export async function setCompanyPlan(companyId: string, plan: PlanId) {
+export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
   const { error } = await getSupabaseAdmin()
     .from("stockr_companies")
-    .update({ plan, plan_status: "active" })
+    .update({ plan, plan_status: status })
     .eq("id", companyId);
   throwIfError(error, "Update plan");
+}
+
+export async function getCompanyBilling(companyId: string) {
+  const { data, error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .select("stripe_customer_id, stripe_subscription_id, play_product_id, play_purchase_token, play_expires_at")
+    .eq("id", companyId)
+    .maybeSingle();
+  throwIfError(error, "Load company billing");
+  return {
+    stripeCustomerId: data?.stripe_customer_id ? String(data.stripe_customer_id) : null,
+    stripeSubscriptionId: data?.stripe_subscription_id ? String(data.stripe_subscription_id) : null,
+    playProductId: data?.play_product_id ? String(data.play_product_id) : null,
+    playPurchaseToken: data?.play_purchase_token ? String(data.play_purchase_token) : null,
+    playExpiresAt: data?.play_expires_at ? String(data.play_expires_at) : null,
+  };
+}
+
+export async function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      stripe_customer_id: input.customerId,
+      stripe_subscription_id: input.subscriptionId,
+      plan: input.plan,
+      plan_status: input.status,
+    })
+    .eq("id", companyId);
+  throwIfError(error, "Save Stripe subscription");
+}
+
+export async function clearStripeSubscription(companyId: string, subscriptionId: string) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      stripe_subscription_id: null,
+      plan: "starter",
+      plan_status: "past_due",
+    })
+    .eq("id", companyId)
+    .eq("stripe_subscription_id", subscriptionId);
+  throwIfError(error, "Clear Stripe subscription");
+}
+
+export async function findCompanyByPlayPurchaseToken(purchaseToken: string) {
+  const { data, error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .select("id, play_product_id, plan")
+    .eq("play_purchase_token", purchaseToken)
+    .maybeSingle();
+  throwIfError(error, "Find Google Play purchase owner");
+  if (!data) return null;
+  return {
+    companyId: String(data.id),
+    productId: String(data.play_product_id || ""),
+    plan: data.plan as PlanId,
+  };
+}
+
+export async function clearPlayPurchase(companyId: string, purchaseToken: string) {
+  const { error } = await getSupabaseAdmin()
+    .from("stockr_companies")
+    .update({
+      play_product_id: null,
+      play_purchase_token: null,
+      play_expires_at: null,
+      play_last_checked_at: null,
+      plan: "starter",
+      plan_status: "past_due",
+    })
+    .eq("id", companyId)
+    .eq("play_purchase_token", purchaseToken);
+  throwIfError(error, "Clear Google Play purchase");
 }
 
 export async function updateCompanyName(companyId: string, name: string) {
@@ -849,36 +999,36 @@ export async function createPasswordReset(email: string) {
   const token = uid("rst");
   const tokenHash = bcrypt.hashSync(token, 8);
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  await getSupabaseAdmin().from("stockr_password_resets").delete().eq("user_id", user.id);
-  const insert = await getSupabaseAdmin().from("stockr_password_resets").insert({
+  const supabase = getSupabaseAdmin();
+  const removePrevious = await supabase.from("stockr_password_resets").delete().eq("user_id", user.id);
+  throwIfError(removePrevious.error, "Replace password reset token");
+  const insert = await supabase.from("stockr_password_resets").insert({
     id: uid("pr"),
     user_id: user.id,
     token_hash: tokenHash,
     token_lookup: tokenLookup(token),
     expires_at: expiresAt,
   });
-  if (insert.error) return { token, email: user.email, stored: false as const };
+  throwIfError(insert.error, "Create password reset token");
   return { token, email: user.email, stored: true as const };
 }
 
 export async function consumePasswordReset(token: string, password: string) {
   const supabase = getSupabaseAdmin();
-  const lookup = await supabase.from("stockr_password_resets").select("*").eq("token_lookup", tokenLookup(token)).maybeSingle();
-  throwIfError(lookup.error, "Look up password reset");
-  let row = lookup.data;
-  if (!row) {
-    const { data, error } = await supabase.from("stockr_password_resets").select("*").is("token_lookup", null);
-    throwIfError(error, "Look up password reset");
-    row = (data || []).find((item) => bcrypt.compareSync(token, String(item.token_hash || ""))) || null;
+  const passwordHash = bcrypt.hashSync(password, 12);
+  const { data, error } = await supabase.rpc("stockr_consume_password_reset", {
+    p_token_lookup: tokenLookup(token),
+    p_password_hash: passwordHash,
+  });
+  if (error) {
+    if (/stockr_consume_password_reset|does not exist|schema cache/i.test(error.message)) {
+      throw new Error(
+        "Password reset security migration is required. The reset was not applied; ask an administrator to upgrade the Stockr database.",
+      );
+    }
+    throwIfError(error, "Consume password reset");
   }
-  if (!row || new Date(String(row.expires_at)).getTime() < Date.now()) {
-    return { error: "That reset link is invalid or expired." };
-  }
-  if (row.token_hash && !bcrypt.compareSync(token, String(row.token_hash))) {
-    return { error: "That reset link is invalid or expired." };
-  }
-  await setUserPassword(String(row.user_id), password);
-  await supabase.from("stockr_password_resets").delete().eq("id", row.id);
+  if (data !== true) return { error: "That reset link is invalid or expired." };
   return { ok: true as const };
 }
 

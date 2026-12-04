@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { clearSessionCookie, getCurrentAccount } from "@/lib/auth";
-import { deleteCompanyWorkspace } from "@/lib/db";
+import {
+  deleteCompanyWorkspace,
+  getCompanyBilling,
+} from "@/lib/db";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { getStripe } from "@/lib/stripe";
+import { cancelPlaySubscription } from "@/lib/play-server";
 
 export const runtime = "nodejs";
 
@@ -19,6 +24,46 @@ export async function POST(request: Request) {
   if (body?.confirm !== account.company.name) {
     return NextResponse.json({ error: "Type the company name to confirm deletion." }, { status: 400 });
   }
+
+  // Never delete a workspace while its paid subscription can continue renewing.
+  const billing = await getCompanyBilling(account.company.id);
+  try {
+    if (billing.stripeSubscriptionId) {
+      const stripe = getStripe();
+      if (!stripe) {
+        return NextResponse.json(
+          { error: "Stripe credentials are unavailable. The workspace was not deleted and the subscription remains unchanged." },
+          { status: 503 },
+        );
+      }
+      const subscription = await stripe.subscriptions.retrieve(billing.stripeSubscriptionId);
+      if (subscription.status !== "canceled" && subscription.status !== "incomplete_expired") {
+        await stripe.subscriptions.cancel(billing.stripeSubscriptionId);
+      }
+    }
+
+    if (
+      billing.playPurchaseToken &&
+      billing.playExpiresAt &&
+      new Date(billing.playExpiresAt).getTime() > Date.now()
+    ) {
+      if (!billing.playProductId) {
+        throw new Error("The Google Play product ID is missing. Support must repair billing before deleting this workspace.");
+      }
+      await cancelPlaySubscription(billing.playPurchaseToken);
+    }
+  } catch (error) {
+    console.error("Subscription cancellation before workspace deletion failed", error);
+    return NextResponse.json(
+      {
+        error: error instanceof Error
+          ? `The subscription could not be cancelled, so the workspace was not deleted: ${error.message}`
+          : "The subscription could not be cancelled, so the workspace was not deleted.",
+      },
+      { status: 502 },
+    );
+  }
+
   await deleteCompanyWorkspace(account.company.id, account.user.id);
   await clearSessionCookie();
   return NextResponse.json({ ok: true });

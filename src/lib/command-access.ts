@@ -17,7 +17,6 @@ const INVENTORY_ADMIN = new Set<StoreCommand["type"]>([
   "upsertMaterial",
   "upsertMaterials",
   "deleteMaterial",
-  "deleteTransaction",
   "upsertTool",
   "deleteTool",
   "setStockRule",
@@ -69,6 +68,7 @@ export function canReceivePurchasing(role: MemberRole | undefined) {
 
 export function commandAccessError(role: MemberRole | undefined, type: StoreCommand["type"]) {
   if (!role) return "You do not have permission for that action.";
+  if (type === "deleteTransaction") return "Inventory transaction history is immutable. Use an adjustment transaction to correct stock instead of deleting the audit record.";
   if (OWNER_ONLY.has(type)) {
     return role === "owner" ? "" : "Only the company owner can reset workspace data.";
   }
