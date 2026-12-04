@@ -99,9 +99,9 @@ export default function ScannerPage() {
   const [smart, setSmart] = useState("");
   const [parsedPreview, setParsedPreview] = useState<ParsedAction | null>(null);
   const [onHandByLocation, setOnHandByLocation] = useState<Record<string, number>>({});
-  const [queuedState, setQueuedState] = useState(() => ({ scope: offlineScope, count: readOfflineQueue(offlineScope).length }));
-  const queued = queuedState.scope === offlineScope ? queuedState.count : readOfflineQueue(offlineScope).length;
-  const legacyQueued = readLegacyOfflineQueueCount();
+  const [queuedState, setQueuedState] = useState({ scope: "", count: 0 });
+  const queued = queuedState.scope === offlineScope ? queuedState.count : 0;
+  const [legacyQueued, setLegacyQueued] = useState(0);
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -181,6 +181,18 @@ export default function ScannerPage() {
       if (prefs.toId) setToId(prefs.toId);
       if (prefs.project) setProject(prefs.project);
     });
+  }, [offlineScope]);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setQueuedState({ scope: offlineScope, count: readOfflineQueue(offlineScope).length });
+      setLegacyQueued(readLegacyOfflineQueueCount());
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [offlineScope]);
 
   useEffect(() => {
