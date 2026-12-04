@@ -542,6 +542,28 @@ export function setCompanyPlan(companyId: string, plan: PlanId, status: "trialin
   db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, status, companyId);
 }
 
+export function getCompanyBilling(_companyId: string) {
+  return {
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    playPurchaseToken: null,
+    playExpiresAt: null,
+  };
+}
+
+export function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  void input.customerId;
+  void input.subscriptionId;
+  setCompanyPlan(companyId, input.plan, input.status);
+}
+
+export function clearStripeSubscription(companyId: string, _subscriptionId: string) {
+  setCompanyPlan(companyId, "starter", "past_due");
+}
+
 export function updateCompanyName(companyId: string, name: string) {
   db.prepare("UPDATE companies SET name = ? WHERE id = ?").run(name, companyId);
 }
