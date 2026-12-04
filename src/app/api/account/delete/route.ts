@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       if (!billing.playProductId) {
         throw new Error("The Google Play product ID is missing. Support must repair billing before deleting this workspace.");
       }
-      await cancelPlaySubscription(billing.playProductId, billing.playPurchaseToken);
+      await cancelPlaySubscription(billing.playPurchaseToken);
     }
   } catch (error) {
     console.error("Subscription cancellation before workspace deletion failed", error);
