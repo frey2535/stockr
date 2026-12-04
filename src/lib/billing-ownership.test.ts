@@ -7,6 +7,7 @@ const portal = readFileSync(new URL("../app/api/billing/portal/route.ts", import
 const confirm = readFileSync(new URL("../app/api/billing/confirm/route.ts", import.meta.url), "utf8");
 const webhook = readFileSync(new URL("../app/api/billing/webhook/route.ts", import.meta.url), "utf8");
 const deletion = readFileSync(new URL("../app/api/account/delete/route.ts", import.meta.url), "utf8");
+const playRtdn = readFileSync(new URL("../app/api/billing/play/rtdn/route.ts", import.meta.url), "utf8");
 const migration = readFileSync(
   new URL("../../supabase/migrations/20261204_stripe_subscription_ownership.sql", import.meta.url),
   "utf8",
@@ -41,4 +42,12 @@ test("checkout confirmation requires the same company and persists the subscript
   assert.match(confirm, /session\.metadata\?\.companyId !== account\.company\.id/);
   assert.match(confirm, /subscription\.metadata\?\.companyId !== account\.company\.id/);
   assert.match(confirm, /setStripeSubscription\(account\.company\.id/);
+});
+
+
+test("Play RTDN requires authenticated Pub/Sub and re-verifies subscription state", () => {
+  assert.match(playRtdn, /verifyGooglePubSubPush\(request\)/);
+  assert.match(playRtdn, /PLAY_PACKAGE/);
+  assert.match(playRtdn, /verifyPlaySubscription\(/);
+  assert.match(playRtdn, /clearPlayPurchase\(/);
 });
