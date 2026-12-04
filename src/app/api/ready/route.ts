@@ -16,6 +16,7 @@ type DatabaseHealth = {
   missing_rls_tables?: string[];
   insecure_functions?: string[];
   unsafe_policies?: string[];
+  missing_indexes?: string[];
 };
 
 export async function GET() {
@@ -40,8 +41,9 @@ export async function GET() {
           const missingRlsTables = database?.missing_rls_tables || [];
           const insecureFunctions = database?.insecure_functions || [];
           const unsafePolicies = database?.unsafe_policies || [];
+          const missingIndexes = database?.missing_indexes || [];
           blockers.push(
-            `Database schema/security is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}. Tables without row-level security: ${missingRlsTables.join(", ") || "none reported"}. RPCs without secure grants: ${insecureFunctions.join(", ") || "none reported"}. Unsafe public/anonymous policies: ${unsafePolicies.join(", ") || "none reported"}.`,
+            `Database schema/security is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}. Tables without row-level security: ${missingRlsTables.join(", ") || "none reported"}. RPCs without secure grants: ${insecureFunctions.join(", ") || "none reported"}. Unsafe public/anonymous policies: ${unsafePolicies.join(", ") || "none reported"}. Missing integrity indexes: ${missingIndexes.join(", ") || "none reported"}.`,
           );
         }
       }
