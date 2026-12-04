@@ -538,8 +538,8 @@ export function ensureBuildrSsoIdentity(input: BuildrSsoBootstrapInput) {
   return { userId: user.id, companyId, role: memberRole };
 }
 
-export function setCompanyPlan(companyId: string, plan: PlanId) {
-  db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, "active", companyId);
+export function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
+  db.prepare("UPDATE companies SET plan = ?, plan_status = ? WHERE id = ?").run(plan, status, companyId);
 }
 
 export function updateCompanyName(companyId: string, name: string) {
