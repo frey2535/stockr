@@ -69,11 +69,6 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
       return;
     }
     Purchase purchase = purchases.get(0);
-    if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED && !purchase.isAcknowledged()) {
-      billingClient.acknowledgePurchase(
-          AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.getPurchaseToken()).build(),
-          ack -> {});
-    }
     call.resolve(purchaseObject(purchase));
   }
 
@@ -82,6 +77,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     List<String> products = purchase.getProducts();
     row.put("productId", products.isEmpty() ? "" : products.get(0));
     row.put("purchaseToken", purchase.getPurchaseToken());
+    row.put("acknowledged", purchase.isAcknowledged());
     return row;
   }
 
@@ -137,6 +133,27 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                     }
                   });
         });
+  }
+
+  @PluginMethod
+  public void acknowledge(PluginCall call) {
+    String purchaseToken = call.getString("purchaseToken", "");
+    if (purchaseToken == null || purchaseToken.isEmpty()) {
+      call.reject("A Play purchase token is required.");
+      return;
+    }
+    withClient(
+        call,
+        () ->
+            billingClient.acknowledgePurchase(
+                AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build(),
+                result -> {
+                  if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                    call.resolve();
+                  } else {
+                    call.reject(result.getDebugMessage());
+                  }
+                }));
   }
 
   @PluginMethod
