@@ -16,9 +16,10 @@ const ownershipMigration = readFileSync(
 );
 
 test("Google Play entitlements require a paid, unexpired subscription", () => {
-  assert.match(server, /purchases\/subscriptions\//);
+  assert.match(server, /purchases\/subscriptionsv2\/tokens/);
   assert.match(server, /expiryMillis <= Date\.now\(\)/);
-  assert.match(server, /paymentState === 1 \|\| body\.paymentState === 2/);
+  assert.match(server, /SUBSCRIPTION_STATE_IN_GRACE_PERIOD/);
+  assert.doesNotMatch(server, /purchases\/subscriptions\/[^v]/);
   assert.doesNotMatch(server, /purchases\/products\//);
   assert.match(route, /verifyPlaySubscription/);
 });
@@ -41,6 +42,7 @@ test("Google Play purchase acknowledgement follows successful server verificatio
 test("Google Play purchase tokens can belong to only one company", () => {
   assert.match(ownershipMigration, /create unique index if not exists stockr_play_purchase_token_unique_idx/);
   assert.match(ownershipMigration, /having count\(\*\) > 1/);
+  assert.match(server, /purchases\/subscriptionsv2\/tokens\/\$\{encoded\}:cancel/);
 });
 
 
