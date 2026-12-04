@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAccount } from "@/lib/auth";
 import { canChangeBilling } from "@/lib/command-access";
 import { getAccount, setCompanyPlan, setPlayPurchase } from "@/lib/db";
-import { PLAY_PACKAGE, planFromPlayProduct } from "@/lib/play-products";
+import { planFromPlayProduct } from "@/lib/play-products";
 import { verifyPlaySubscription } from "@/lib/play-server";
 
 export const runtime = "nodejs";
