@@ -13,6 +13,7 @@ type DatabaseHealth = {
   ok?: boolean;
   missing_tables?: string[];
   missing_functions?: string[];
+  missing_rls_tables?: string[];
 };
 
 export async function GET() {
@@ -34,8 +35,9 @@ export async function GET() {
         if (!database?.ok) {
           const missingTables = database?.missing_tables || [];
           const missingFunctions = database?.missing_functions || [];
+          const missingRlsTables = database?.missing_rls_tables || [];
           blockers.push(
-            `Database schema is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}.`,
+            `Database schema is incomplete. Missing tables: ${missingTables.join(", ") || "none reported"}. Missing functions: ${missingFunctions.join(", ") || "none reported"}. Tables without row-level security: ${missingRlsTables.join(", ") || "none reported"}.`,
           );
         }
       }
