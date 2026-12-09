@@ -1033,36 +1033,11 @@ export async function consumePasswordReset(token: string, password: string) {
 }
 
 export async function deleteCompanyWorkspace(companyId: string, actorUserId: string) {
-  const supabase = getSupabaseAdmin();
-  const tables = [
-    "stockr_cycle_count_lines",
-    "stockr_cycle_count_sessions",
-    "stockr_material_request_lines",
-    "stockr_material_requests",
-    "stockr_inventory_reservations",
-    "stockr_storage_bins",
-    "stockr_storage_zones",
-    "stockr_purchase_order_lines",
-    "stockr_purchase_orders",
-    "stockr_transactions",
-    "stockr_inventory",
-    "stockr_tools",
-    "stockr_projects",
-    "stockr_access_codes",
-    "stockr_materials",
-    "stockr_locations",
-    "stockr_sessions",
-    "stockr_memberships",
-  ];
-  for (const table of tables) {
-    await supabase.from(table).delete().eq("company_id", companyId);
-  }
-  await supabase.from("stockr_companies").delete().eq("id", companyId);
-  const { data: leftover } = await supabase.from("stockr_memberships").select("company_id").eq("user_id", actorUserId);
-  if (!leftover?.length) {
-    await supabase.from("stockr_sessions").delete().eq("user_id", actorUserId);
-    await supabase.from("stockr_users").delete().eq("id", actorUserId);
-  }
+  const { error } = await getSupabaseAdmin().rpc("stockr_delete_company_workspace", {
+    p_company_id: companyId,
+    p_actor_user_id: actorUserId,
+  });
+  throwIfError(error, "Delete company workspace");
 }
 
 export async function seedDemoTenant() {
