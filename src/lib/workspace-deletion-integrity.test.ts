@@ -26,7 +26,11 @@ test("atomic deletion migration is owner-gated, tenant-scoped, and preserves sha
   assert.match(migration, /stockr_price_observations/);
   assert.match(migration, /stockr_rfq_jobs/);
   assert.match(migration, /stockr_operation_keys/);
-  assert.match(migration, /not exists \(\s*select 1 from stockr_memberships where user_id = p_actor_user_id/s);
+  assert.match(migration, /affected_user_ids text\[\]/);
+  assert.match(migration, /user_id = any\(affected_user_ids\)/);
+  assert.match(migration, /delete from stockr_password_resets/);
+  assert.match(migration, /delete from stockr_users/);
+  assert.match(migration, /not exists \(select 1 from stockr_memberships m where m.user_id = u.id\)/);
   assert.match(migration, /grant execute on function stockr_delete_company_workspace\(text, text\) to service_role/);
   assert.equal(migration.includes("grant execute on function stockr_delete_company_workspace(text, text) to anon"), false);
 });
