@@ -42,15 +42,18 @@ export async function POST(request: Request) {
       }
     }
 
-    if (
-      billing.playPurchaseToken &&
-      billing.playExpiresAt &&
-      new Date(billing.playExpiresAt).getTime() > Date.now()
-    ) {
-      if (!billing.playProductId) {
-        throw new Error("The Google Play product ID is missing. Support must repair billing before deleting this workspace.");
+    if (billing.playPurchaseToken) {
+      if (!billing.playExpiresAt) {
+        throw new Error(
+          "The Google Play subscription expiration is unknown. Support must verify or cancel the subscription before deleting this workspace.",
+        );
       }
-      await cancelPlaySubscription(billing.playPurchaseToken);
+      if (new Date(billing.playExpiresAt).getTime() > Date.now()) {
+        if (!billing.playProductId) {
+          throw new Error("The Google Play product ID is missing. Support must repair billing before deleting this workspace.");
+        }
+        await cancelPlaySubscription(billing.playPurchaseToken);
+      }
     }
   } catch (error) {
     console.error("Subscription cancellation before workspace deletion failed", error);
