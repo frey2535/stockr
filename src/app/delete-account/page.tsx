@@ -41,7 +41,7 @@ export default async function DeleteAccountPage() {
           <section className="space-y-3 rounded-xl border border-border bg-card p-6">
             <h2 className="text-lg font-semibold">Company owner action required</h2>
             <p className="text-sm text-muted-foreground">
-              You are signed in to {account.company.name}, but only that company's owner can
+              You are signed in to {account.company.name}, but only that company’s owner can
               permanently delete its workspace. Contact the owner or {SUPPORT_EMAIL} for help
               with an account deletion request.
             </p>
@@ -50,7 +50,7 @@ export default async function DeleteAccountPage() {
           <section className="space-y-4 rounded-xl border border-destructive/30 bg-card p-6">
             <h2 className="text-lg font-semibold">Delete {account.company.name}</h2>
             <p className="text-sm text-muted-foreground">
-              This permanently removes the company's Stockr inventory, catalog, locations,
+              This permanently removes the company’s Stockr inventory, catalog, locations,
               activity, purchasing, supplier records, team memberships, and workspace. Any active
               Stripe or Google Play subscription must be cancelled before deletion can complete.
               This action cannot be undone.
