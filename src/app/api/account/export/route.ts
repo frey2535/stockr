@@ -16,7 +16,6 @@ export async function GET() {
 
   try {
     const companyId = account.company.id;
-    const supabase = getSupabaseAdmin();
     const workspace = await getCompanyState(companyId);
     const supplemental = {
       storageZones: [] as Record<string, unknown>[],
@@ -44,7 +43,7 @@ export async function GET() {
         materialRequestLines,
         cycleCountSessions,
         cycleCountLines,
-        suppliers: supplemental.suppliers,
+        suppliers,
         supplierOffers,
         sourcingRules,
         priceObservations,
@@ -99,7 +98,7 @@ export async function GET() {
         cycle_count_lines: supplemental.cycleCountLines,
       },
       supplier_intelligence: {
-        suppliers,
+        suppliers: supplemental.suppliers,
         offers: supplemental.supplierOffers,
         sourcing_rules: supplemental.sourcingRules,
         price_observations: supplemental.priceObservations,
