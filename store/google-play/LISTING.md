@@ -20,6 +20,14 @@ Terms:
 https://stockr.currentflowconsulting.org/terms
 ```
 
+Account deletion URL (required for account deletion policy):
+
+```
+https://stockr.currentflowconsulting.org/delete-account
+```
+
+The page requires the company owner to sign in and confirm the exact company name.
+
 Category: Business
 
 Contact: stockr@currentflowconsulting.org
