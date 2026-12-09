@@ -11,7 +11,9 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
+declare
+  affected_user_ids text[] := array[]::text[];
 begin
   if nullif(trim(p_company_id), '') is null or nullif(trim(p_actor_user_id), '') is null then
     raise exception 'Company and actor are required.';
@@ -27,6 +29,11 @@ begin
   if not found then
     raise exception 'Only an owner of this company can delete its workspace.';
   end if;
+
+  select coalesce(array_agg(user_id), array[]::text[])
+    into affected_user_ids
+    from stockr_memberships
+   where company_id = p_company_id;
 
   -- Child records first. All predicates are explicitly company-scoped.
   delete from stockr_cycle_count_lines where company_id = p_company_id;
@@ -58,15 +65,19 @@ begin
     raise exception 'Company workspace was not found.';
   end if;
 
-  -- A user who belongs to other companies remains intact. Only orphaned users
-  -- created solely for this deleted workspace are removed.
-  if not exists (
-    select 1 from stockr_memberships where user_id = p_actor_user_id
-  ) then
-    delete from stockr_sessions where user_id = p_actor_user_id;
-    delete from stockr_password_resets where user_id = p_actor_user_id;
-    delete from stockr_users where id = p_actor_user_id;
-  end if;
+  -- Preserve users who belong to other companies. Remove credentials and
+  -- sessions only for users whose final membership was deleted with this tenant.
+  delete from stockr_sessions s
+   where s.user_id = any(affected_user_ids)
+     and not exists (select 1 from stockr_memberships m where m.user_id = s.user_id);
+
+  delete from stockr_password_resets r
+   where r.user_id = any(affected_user_ids)
+     and not exists (select 1 from stockr_memberships m where m.user_id = r.user_id);
+
+  delete from stockr_users u
+   where u.id = any(affected_user_ids)
+     and not exists (select 1 from stockr_memberships m where m.user_id = u.id);
 end;
 $$;
 
