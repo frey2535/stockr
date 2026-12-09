@@ -1,6 +1,6 @@
 import { createPublicKey, verify as verifySignature } from "node:crypto";
 
-type GoogleJwk = JsonWebKey & { kid: string; alg?: string; use?: string };
+type GoogleJwk = { kid: string; kty: string; n: string; e: string; alg?: string; use?: string };
 type GoogleJwks = { keys: GoogleJwk[] };
 type GooglePushClaims = {
   iss?: string;
@@ -50,12 +50,12 @@ export async function verifyGooglePubSubPush(request: Request) {
   if (header.alg !== "RS256" || !header.kid) return false;
 
   const key = await googleSigningKey(header.kid);
-  if (!key) return false;
+  if (!key || key.kty !== "RSA" || !key.n || !key.e) return false;
 
   const valid = verifySignature(
     "RSA-SHA256",
     Buffer.from(`${parts[0]}.${parts[1]}`),
-    createPublicKey({ key, format: "jwk" }),
+    createPublicKey({ key: { kty: key.kty, n: key.n, e: key.e }, format: "jwk" } as Parameters<typeof createPublicKey>[0]),
     Buffer.from(parts[2], "base64url"),
   );
   if (!valid) return false;
