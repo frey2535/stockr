@@ -14,8 +14,18 @@ if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
   bash "$ROOT/scripts/install-android-sdk.sh"
 fi
 
-if [[ ! -f "$ROOT/android/keystore/stockr-upload.jks" ]]; then
-  bash "$ROOT/scripts/create-keystore.sh"
+if [[ ! -s "$ROOT/android/keystore/stockr-upload.jks" || ! -s "$ROOT/android/keystore/key.properties" ]]; then
+  cat >&2 <<'EOF'
+Stockr release signing is not configured.
+The release build will not generate a new upload key automatically because that could
+replace the key registered with Google Play and make future updates impossible.
+
+If this is the first Play upload, intentionally create the key with:
+  npm run android:keystore
+Then copy android/keystore/ to encrypted backup storage and verify the backup.
+For an existing Play listing, restore the original upload keystore and key.properties.
+EOF
+  exit 1
 fi
 
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$ROOT/android/local.properties"
