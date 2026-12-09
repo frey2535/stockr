@@ -15,7 +15,7 @@ test("account deletion page uses the authenticated owner API and exact company c
   assert.match(form, /\/api\/account\/delete/);
   assert.match(form, /confirm: confirmation/);
   assert.match(form, /confirmation !== companyName/);
-  assert.match(page, /active Stripe or Google Play subscription/);
+  assert.match(page, /Stripe or Google Play subscription must be cancelled/);
 });
 
 test("Google Play listing declares a public account deletion URL", () => {
