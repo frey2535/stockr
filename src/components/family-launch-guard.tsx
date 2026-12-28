@@ -43,21 +43,13 @@ async function isNativeWindow() {
   }
 }
 
-async function hasInstalledStockrApp() {
-  const nav = navigator as Navigator & {
-    getInstalledRelatedApps?: () => Promise<Array<{ id?: string; platform?: string; url?: string }>>;
-  };
-  if (!nav.getInstalledRelatedApps) return false;
-  try {
-    const apps = await nav.getInstalledRelatedApps();
-    return apps.some((app) => {
-      const id = String(app.id || "");
-      const url = String(app.url || "");
-      return id === "org.currentflowconsulting.stockr" || /stockr/i.test(`${id} ${url}`);
-    });
-  } catch {
-    return false;
-  }
+function isFamilyLaunchWindow() {
+  return isFamilyLaunchSearch(window.location.search) || isFamilyLaunchCookie(document.cookie);
+}
+
+function initialGuardState(): GuardState {
+  if (typeof window === "undefined") return "pass";
+  return isFamilyLaunchWindow() ? "checking" : "pass";
 }
 
 function clearFamilyLaunchCookie() {
@@ -74,14 +66,12 @@ function clearFamilyLaunchSearch() {
 }
 
 export function FamilyLaunchGuard({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<GuardState>("checking");
+  const [state, setState] = useState<GuardState>(initialGuardState);
   const [returnUrl, setReturnUrl] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    const fromSearch = isFamilyLaunchSearch(window.location.search);
-    const fromCookie = isFamilyLaunchCookie(document.cookie);
-    if (!fromSearch && !fromCookie) {
+    if (!isFamilyLaunchWindow()) {
       queueMicrotask(() => {
         if (!cancelled) setState("pass");
       });
@@ -135,10 +125,9 @@ export function FamilyLaunchGuard({ children }: { children: React.ReactNode }) {
     void (async () => {
       self.native = await isNativeWindow();
       if (channel) channel.postMessage({ type: "announce", instance: self });
-      const installed = await hasInstalledStockrApp();
       await new Promise((resolve) => window.setTimeout(resolve, 500));
       if (cancelled) return;
-      finish(!familyLaunchShouldYield(self, peers, installed));
+      finish(!familyLaunchShouldYield(self, peers));
     })();
 
     return () => {

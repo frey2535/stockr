@@ -56,6 +56,8 @@ export function buildrSsoLoginMessage(reason: string) {
       return "That Buildr sign-in link expired. Open Stockr from Buildr again.";
     case "stockr_account_not_linked":
       return "Buildr could not open Stockr for this company yet. Confirm Stockr is granted, you have Access Control permission, and Stockr can reach Buildr SSO.";
+    case "database_unavailable":
+      return "Stockr cannot complete sign-in because the company database is unavailable. Open Stockr from Buildr again in a moment, or sign in with email.";
     case "company_mismatch":
       return "That Buildr company does not match this Stockr workspace.";
     case "invalid_token":

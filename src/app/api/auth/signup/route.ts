@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { setSessionCookie } from "@/lib/auth";
+import { applySessionCookie } from "@/lib/auth";
 import { createCompanyWithOwner, createSession } from "@/lib/db";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { publicSignInError } from "@/lib/sign-in-error";
 
 export const runtime = "nodejs";
 
@@ -33,22 +34,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Company name is required." }, { status: 400 });
   }
 
-  const result = await createCompanyWithOwner({
-    email,
-    name: body?.name?.trim() || email.split("@")[0],
-    password,
-    companyName: companyName || "My company",
-    inviteCode,
-  });
+  try {
+    const result = await createCompanyWithOwner({
+      email,
+      name: body?.name?.trim() || email.split("@")[0],
+      password,
+      companyName: companyName || "My company",
+      inviteCode,
+    });
 
-  if ("error" in result && result.error) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
-  }
-  if (!("userId" in result) || !result.userId || !result.companyId) {
-    return NextResponse.json({ error: "Could not create the account." }, { status: 400 });
-  }
+    if ("error" in result && result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+    if (!("userId" in result) || !result.userId || !result.companyId) {
+      return NextResponse.json({ error: "Could not create the account." }, { status: 400 });
+    }
 
-  const session = await createSession(result.userId, result.companyId);
-  await setSessionCookie(session.id, session.expiresAt);
-  return NextResponse.json({ ok: true });
+    const session = await createSession(result.userId, result.companyId);
+    const response = NextResponse.json({ ok: true });
+    await applySessionCookie(response, session.id, session.expiresAt);
+    return response;
+  } catch (error) {
+    console.error("POST /api/auth/signup", error);
+    return NextResponse.json({ error: publicSignInError(error) }, { status: 503 });
+  }
 }

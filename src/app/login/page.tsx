@@ -10,12 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buildrSsoLoginMessage } from "@/lib/buildr-sso-identity";
+import { loginPageError } from "@/lib/sign-in-error";
 
 function initialLoginError(params: URLSearchParams) {
-  const error = params.get("error");
-  if (!error) return "";
-  if (error === "buildr_sso") return buildrSsoLoginMessage(params.get("reason") || "");
-  return "Email or password is incorrect.";
+  return loginPageError(params, buildrSsoLoginMessage);
 }
 
 function LoginForm() {
@@ -33,8 +31,9 @@ function LoginForm() {
     setError("");
     const response = await fetch("/api/auth/login", {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, next }),
     });
     const data = (await response.json().catch(() => null)) as {
       error?: string;

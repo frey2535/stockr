@@ -32,8 +32,10 @@ export async function GET() {
       const { getSupabaseAdmin } = await import("@/lib/supabase-admin");
       const { data, error } = await getSupabaseAdmin().rpc("stockr_production_health");
       if (error) {
+        const users = await getSupabaseAdmin().from("stockr_users").select("id").limit(1);
+        const detail = String(users.error?.code || users.error?.message || error.message || "unknown").slice(0, 180);
         blockers.push(
-          "The production database health probe is missing or unavailable. Apply the latest Stockr Supabase migrations.",
+          `The production database health probe is missing or unavailable (${detail}). Apply the latest Stockr Supabase migrations.`,
         );
       } else {
         database = data as DatabaseHealth;

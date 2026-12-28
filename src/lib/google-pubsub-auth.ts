@@ -55,7 +55,7 @@ export async function verifyGooglePubSubPush(request: Request) {
   const valid = verifySignature(
     "RSA-SHA256",
     Buffer.from(`${parts[0]}.${parts[1]}`),
-    createPublicKey({ key, format: "jwk" }),
+    createPublicKey({ key: JSON.parse(JSON.stringify(key)), format: "jwk" }),
     Buffer.from(parts[2], "base64url"),
   );
   if (!valid) return false;
