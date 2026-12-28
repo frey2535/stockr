@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_FETCH_TIMEOUT_MS, fetchWithTimeout } from "./supabase-health.ts";
 
 const globalForSupabase = globalThis as unknown as { stockrSupabase?: SupabaseClient };
 
@@ -11,6 +12,9 @@ export function getSupabaseAdmin() {
   if (!globalForSupabase.stockrSupabase) {
     globalForSupabase.stockrSupabase = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (input, init) => fetchWithTimeout(input, init, SUPABASE_FETCH_TIMEOUT_MS),
+      },
     });
   }
   return globalForSupabase.stockrSupabase;

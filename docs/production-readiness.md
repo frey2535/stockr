@@ -4,14 +4,18 @@ This document is the release checklist for deploying Stockr to independent custo
 
 ## Required production database setup
 
-Apply the database SQL in the Stockr Supabase project, in this order:
+Apply the database SQL in the Stockr Supabase project (`mbejkcomahbckicwpght`, **not** NECalcul8r `gqdxvctvufalunaaopyj`), in this order. Only a dashboard owner can run SQL.
 
-1. `supabase/schema.sql`
-2. `supabase/migrations/20261004_supplier_intelligence.sql`
-3. `supabase/migrations/20261204_password_reset_security.sql`
-4. `supabase/migrations/20261204_play_purchase_ownership.sql`
-5. `supabase/migrations/20261204_stripe_subscription_ownership.sql`
-6. `supabase/migrations/20261204_production_health_gate.sql`
+1. Restore the project if it is paused.
+2. SQL Editor → paste and run `supabase/schema.sql`
+3. `supabase/migrations/20261004_supplier_intelligence.sql`
+4. `supabase/migrations/20261204_password_reset_security.sql`
+5. `supabase/migrations/20261204_play_purchase_ownership.sql`
+6. `supabase/migrations/20261204_stripe_subscription_ownership.sql`
+7. `supabase/migrations/20261204_production_health_gate.sql`
+8. `notify pgrst, 'reload schema';`
+
+Confirm `GET /api/ready` → `supabase.host` is `mbejkcomahbckicwpght.supabase.co` and `supabase.diagnosis` is not `schema_missing` or `wrong_project_*`.
 
 The schema file contains the atomic inventory, purchase-order, catalog import, reporting, reservations and cycle-count routines. The supplier migration adds the supplier intelligence tables and access policies. The December migrations add atomic password resets, unique Google Play and Stripe subscription ownership, and the production health/security probe.
 
