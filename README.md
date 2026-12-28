@@ -75,7 +75,25 @@ On production (`next start` or Vercel), session cookies are marked `Secure` and 
 
 Create a **dedicated Supabase project for Stockr** (CurrentFlow Consulting org is fine; the project must not be NECalcul8r or The Truth).
 
-In that project’s SQL Editor, paste and run **only** [`supabase/schema.sql`](supabase/schema.sql). That file creates `stockr_*` tables. Existing projects that already ran an older schema should also run [`supabase/scale-tenants.sql`](supabase/scale-tenants.sql) and [`supabase/production-indexes.sql`](supabase/production-indexes.sql). `/api/ready` reports whether billing and Stockr tables are live. It does **not** use `public.profiles`. If you see `type "public.profiles" does not exist` / `actor public.profiles`, you pasted a NECalcul8r fix — stop and run this repo’s schema instead.
+Live Stockr project: **`mbejkcomahbckicwpght`** at `https://mbejkcomahbckicwpght.supabase.co`. Do **not** use NECalcul8r (`gqdxvctvufalunaaopyj`).
+
+### Dashboard SQL (only the project owner can run this)
+
+1. Open [Stockr project](https://supabase.com/dashboard/project/mbejkcomahbckicwpght).
+2. If the banner says the project is **paused**, click **Restore project** and wait until the API URL answers again.
+3. Confirm **Project Settings → API → Project URL** is exactly `https://mbejkcomahbckicwpght.supabase.co` (not a dashboard URL, not NECalcul8r).
+4. Copy the **service_role** key (server only). Put it in GitHub Actions secrets `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` and the Cloudflare Pages project `stockr`.
+5. **SQL Editor → New query**. Paste **only** [`supabase/schema.sql`](supabase/schema.sql) from this repo. Run. It creates `stockr_*` tables and deny-all RLS for `anon` / `authenticated`. Stockr’s Next.js server uses the service role, which bypasses RLS. The browser never talks to PostgREST.
+6. In a new query, run these files in order (each is safe to re-run):
+   1. [`supabase/migrations/20261004_supplier_intelligence.sql`](supabase/migrations/20261004_supplier_intelligence.sql)
+   2. [`supabase/migrations/20261204_password_reset_security.sql`](supabase/migrations/20261204_password_reset_security.sql)
+   3. [`supabase/migrations/20261204_play_purchase_ownership.sql`](supabase/migrations/20261204_play_purchase_ownership.sql)
+   4. [`supabase/migrations/20261204_stripe_subscription_ownership.sql`](supabase/migrations/20261204_stripe_subscription_ownership.sql)
+   5. [`supabase/migrations/20261204_production_health_gate.sql`](supabase/migrations/20261204_production_health_gate.sql)
+7. New query: `notify pgrst, 'reload schema';` then Run.
+8. Open `https://stockr.currentflowconsulting.org/api/ready`. `supabase.diagnosis` must not be `schema_missing`, `wrong_project_profiles`, or `wrong_project_necalcul8r`. After deploy, sign-in should return JSON `401` for a wrong password, not an empty `500`.
+
+`/api/ready` reports whether billing and Stockr tables are live. It does **not** use `public.profiles`. If you see `type "public.profiles" does not exist` / `actor public.profiles`, you pasted a NECalcul8r fix — stop and run this repo’s schema instead.
 
 1. **Project Settings → API**: copy this Stockr project’s URL and the **service role** key (server only, never ship it to the browser)
 2. Put them in `.env.local`:

@@ -4,6 +4,9 @@ export function publicSignInError(error: unknown) {
   if (/supabase is not configured/i.test(message)) {
     return "Stockr cannot sign you in because the company database is not configured.";
   }
+  if (/aborted|timed out|timeout/i.test(lower) || (error instanceof Error && error.name === "AbortError")) {
+    return "Stockr cannot sign you in because the company database timed out. Try again in a moment.";
+  }
   if (
     /could not find the table|schema cache|stockr_users|look up user|look up membership|create session/i.test(
       lower,
