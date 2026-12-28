@@ -26,3 +26,20 @@ test("PO receiving uses an operation key so replay is harmless", () => {
   assert.match(migration, /purchase_order_receive/);
   assert.match(migration, /duplicate', true/);
 });
+
+
+const persistence = readFileSync(
+  new URL("./persist-command.ts", import.meta.url),
+  "utf8",
+);
+
+test("purchase-order receiving never falls back to a non-idempotent RPC", () => {
+  assert.match(persistence, /stockr_receive_purchase_order_once/);
+  assert.match(persistence, /Production idempotent purchase-order receiving migration is required/);
+  assert.doesNotMatch(persistence, /rpc\(["']stockr_receive_purchase_order["']/);
+});
+
+test("purchase-order creation fails closed when its atomic RPC is missing", () => {
+  assert.match(persistence, /Production purchasing integrity migration is required/);
+  assert.doesNotMatch(persistence, /upsertPurchaseOrder\(companyId, po\)/);
+});

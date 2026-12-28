@@ -102,11 +102,12 @@ export function compareFamilyLaunch(left: FamilyLaunchInstance, right: FamilyLau
 export function familyLaunchShouldYield(
   self: FamilyLaunchInstance,
   peers: FamilyLaunchInstance[],
-  installedApp = false,
+  _installedApp = false,
 ) {
   if (!self.fromFamilyLaunch) return false;
   if (self.native || self.standalone) return false;
-  if (installedApp) return true;
+  // An installed related app is not proof another window received this session.
+  // Only yield when a live Stockr instance announced itself.
   if (!peers.length) return false;
   const winner = peers.reduce((best, peer) => (compareFamilyLaunch(peer, best) > 0 ? peer : best));
   return compareFamilyLaunch(winner, self) > 0;

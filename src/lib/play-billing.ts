@@ -7,11 +7,13 @@ export { PLAY_PACKAGE, PLAY_PRODUCTS, planFromPlayProduct, playProductId } from 
 type PlayPurchase = {
   productId: string;
   purchaseToken: string;
+  acknowledged?: boolean;
 };
 
 type PlayBillingPlugin = {
   purchase(options: { productId: string }): Promise<PlayPurchase>;
   restore(): Promise<{ purchases: PlayPurchase[] }>;
+  acknowledge(options: { purchaseToken: string }): Promise<void>;
 };
 
 const PlayBilling = registerPlugin<PlayBillingPlugin>("PlayBilling");
@@ -26,4 +28,10 @@ export async function purchasePlayPlan(plan: Exclude<PlanId, "starter">) {
 
 export async function restorePlayPurchases() {
   return PlayBilling.restore();
+}
+
+
+export async function acknowledgePlayPurchase(purchaseToken: string) {
+  if (!isNativeAndroid()) return;
+  await PlayBilling.acknowledge({ purchaseToken });
 }

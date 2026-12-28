@@ -253,10 +253,8 @@ export function applyCommand(
 
   if (command.type === "deleteTransaction") {
     return {
-      state: {
-        ...prev,
-        transactions: prev.transactions.filter((row) => row.id !== command.id),
-      },
+      state: prev,
+      error: "Inventory transaction history is immutable. Use an adjustment transaction to correct stock instead of deleting the audit record.",
     };
   }
 

@@ -86,3 +86,22 @@ test("purchasing authority is separate from field and warehouse inventory work",
     /draft purchase order/i,
   );
 });
+
+
+test("Buildr project synchronization is restricted to company administrators", () => {
+  assert.equal(commandAccessError("owner", "replaceProjects"), "");
+  assert.equal(commandAccessError("admin", "replaceProjects"), "");
+  assert.match(commandAccessError("inventory_admin", "replaceProjects"), /company setup/i);
+  assert.match(commandAccessError("warehouse_manager", "replaceProjects"), /company setup/i);
+  assert.match(commandAccessError("foreman", "replaceProjects"), /company setup/i);
+  assert.match(commandAccessError("technician", "replaceProjects"), /company setup/i);
+  assert.match(commandAccessError("member", "replaceProjects"), /company setup/i);
+  assert.match(commandAccessError("viewer", "replaceProjects"), /owner or admin/i);
+});
+
+
+test("inventory transaction history cannot be deleted by any company role", () => {
+  for (const role of ["owner", "admin", "inventory_admin", "warehouse_manager", "foreman", "technician", "member", "viewer"] as const) {
+    assert.match(commandAccessError(role, "deleteTransaction"), /history is immutable/i);
+  }
+});

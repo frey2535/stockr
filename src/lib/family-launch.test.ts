@@ -78,12 +78,12 @@ describe("family launch duplicate windows", () => {
     assert.equal(familyLaunchShouldYield({ ...browser, fromFamilyLaunch: false }, [], true), false);
   });
 
-  it("yields the Buildr window when the Stockr app or PWA is present", () => {
+  it("yields the Buildr window only when another live Stockr instance is present", () => {
     const inBuildr = instance({ id: "buildr-window", launchedAt: 1 });
     const stockrApp = instance({ id: "stockr-app", standalone: true, launchedAt: 2 });
     assert.equal(familyLaunchShouldYield(inBuildr, [stockrApp]), true);
     assert.equal(familyLaunchShouldYield(stockrApp, [inBuildr]), false);
-    assert.equal(familyLaunchShouldYield(inBuildr, [], true), true);
+    assert.equal(familyLaunchShouldYield(inBuildr, [], true), false);
   });
 
   it("keeps the window Buildr opened and releases the window that navigated in place", () => {

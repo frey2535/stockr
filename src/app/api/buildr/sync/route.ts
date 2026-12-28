@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentAccount } from "@/lib/auth";
-import { getCompanyState, setCompanyState } from "@/lib/db";
 import { fetchBuildrProjects } from "@/lib/buildr";
-import { applyCommand } from "@/lib/mutations";
+import { commandAccessError } from "@/lib/command-access";
+import { persistStoreCommand } from "@/lib/persist-command";
 import { mergeJobLists, visibleProjects } from "@/lib/persist-state";
 import { getWorkspaceShell } from "@/lib/workspace-data";
 import type { Project } from "@/lib/types";
@@ -23,10 +23,23 @@ export async function POST() {
   const account = await getCurrentAccount();
   if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const prev = await getCompanyState(account.company.id);
-  const existing = visibleProjects(prev.projects);
-  const companyId = prev.settings.buildr_company_id;
-  if (!prev.settings.buildr_linked || !companyId.trim()) {
+  const denied = commandAccessError(account.role, "replaceProjects");
+  if (denied) return NextResponse.json({ error: denied }, { status: 403 });
+
+  let shell;
+  try {
+    shell = await getWorkspaceShell(account.company.id);
+  } catch (error) {
+    console.error("POST /api/buildr/sync workspace read", error);
+    return NextResponse.json(
+      { error: "Stockr could not load the current company workspace. No Buildr sync was attempted." },
+      { status: 503 },
+    );
+  }
+
+  const existing = visibleProjects(shell.projects);
+  const buildrCompanyId = shell.settings.buildr_company_id;
+  if (!shell.settings.buildr_linked || !buildrCompanyId.trim()) {
     return NextResponse.json(
       { error: "Enter a Buildr company ID in Settings and turn the integration on.", ...await payload(account.company.id, existing) },
       { status: 400 },
@@ -34,7 +47,7 @@ export async function POST() {
   }
 
   try {
-    const remote = await fetchBuildrProjects(companyId);
+    const remote = await fetchBuildrProjects(buildrCompanyId);
     if (!remote.projects.length) {
       if (existing.length) {
         return NextResponse.json({
@@ -54,9 +67,12 @@ export async function POST() {
     }
 
     const projects = mergeJobLists(remote.projects, existing);
-    const result = applyCommand(prev, { type: "replaceProjects", projects }, account.user.email);
+    const result = await persistStoreCommand(
+      account.company.id,
+      { type: "replaceProjects", projects },
+      account.user.email,
+    );
     if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
-    await setCompanyState(account.company.id, result.state);
 
     return NextResponse.json({
       ok: true,

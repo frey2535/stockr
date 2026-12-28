@@ -28,7 +28,21 @@ type Adapter = {
     email: string,
     password: string,
   ) => { userId: string; companyId: string } | null | Promise<{ userId: string; companyId: string } | null>;
-  setCompanyPlan: (companyId: string, plan: PlanId) => void | Promise<void>;
+  setCompanyPlan: (companyId: string, plan: PlanId, status?: "trialing" | "active" | "past_due") => void | Promise<void>;
+  getCompanyBilling: (companyId: string) => Promise<{
+    stripeCustomerId: string | null;
+    stripeSubscriptionId: string | null;
+    playProductId: string | null;
+    playPurchaseToken: string | null;
+    playExpiresAt: string | null;
+  }>;
+  setStripeSubscription: (
+    companyId: string,
+    input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+  ) => Promise<void>;
+  clearStripeSubscription: (companyId: string, subscriptionId: string) => Promise<void>;
+  findCompanyByPlayPurchaseToken: (purchaseToken: string) => Promise<{ companyId: string; productId: string; plan: PlanId } | null>;
+  clearPlayPurchase: (companyId: string, purchaseToken: string) => Promise<void>;
   setPlayPurchase?: (
     companyId: string,
     input: { productId: string; purchaseToken: string; expiresAt?: string | null },
@@ -141,8 +155,31 @@ export async function verifyPassword(email: string, password: string) {
   return (await loadAdapter()).verifyPassword(email, password);
 }
 
-export async function setCompanyPlan(companyId: string, plan: PlanId) {
-  return (await loadAdapter()).setCompanyPlan(companyId, plan);
+export async function setCompanyPlan(companyId: string, plan: PlanId, status: "trialing" | "active" | "past_due" = "active") {
+  return (await loadAdapter()).setCompanyPlan(companyId, plan, status);
+}
+
+export async function getCompanyBilling(companyId: string) {
+  return (await loadAdapter()).getCompanyBilling(companyId);
+}
+
+export async function setStripeSubscription(
+  companyId: string,
+  input: { customerId: string; subscriptionId: string; plan: PlanId; status: "trialing" | "active" | "past_due" },
+) {
+  return (await loadAdapter()).setStripeSubscription(companyId, input);
+}
+
+export async function clearStripeSubscription(companyId: string, subscriptionId: string) {
+  return (await loadAdapter()).clearStripeSubscription(companyId, subscriptionId);
+}
+
+export async function findCompanyByPlayPurchaseToken(purchaseToken: string) {
+  return (await loadAdapter()).findCompanyByPlayPurchaseToken(purchaseToken);
+}
+
+export async function clearPlayPurchase(companyId: string, purchaseToken: string) {
+  return (await loadAdapter()).clearPlayPurchase(companyId, purchaseToken);
 }
 
 export async function setPlayPurchase(

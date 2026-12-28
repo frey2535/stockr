@@ -19,10 +19,12 @@ export async function GET(request: Request) {
     );
   } catch (error) {
     console.error("GET /api/materials", error);
-    return NextResponse.json({
-      rows: [],
-      onHandByLocation: {},
-      identified: barcode ? { name: "", barcode, upc: barcode, source: "scan" } : null,
-    });
+    return NextResponse.json(
+      {
+        error: "Stockr could not verify inventory data. No empty-stock result has been assumed. Retry when the connection is restored.",
+        code: "MATERIAL_LOOKUP_FAILED",
+      },
+      { status: 503 },
+    );
   }
 }

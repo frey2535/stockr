@@ -20,6 +20,18 @@ function errorRedirect(request: Request, code: string) {
  * company ID), create a Stockr session, and land on the dashboard.
  */
 export async function GET(request: Request) {
+  try {
+    return await completeBuildrSso(request);
+  } catch (error) {
+    console.error("GET /api/auth/buildr-sso", error);
+    const url = new URL("/login", requestOrigin(request));
+    url.searchParams.set("error", "buildr_sso");
+    url.searchParams.set("reason", "database_unavailable");
+    return NextResponse.redirect(url, 303);
+  }
+}
+
+async function completeBuildrSso(request: Request) {
   const url = new URL(request.url);
   const token = familySsoTokenFromSearch(url.searchParams);
   const verified = verifyFamilySsoToken(token);

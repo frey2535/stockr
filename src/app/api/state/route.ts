@@ -23,8 +23,18 @@ export async function POST(request: Request) {
   const account = await getCurrentAccount();
   if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = (await request.json().catch(() => null)) as { command?: StoreCommand } | null;
+  const body = (await request.json().catch(() => null)) as { command?: StoreCommand; expectedCompanyId?: string } | null;
   const command = body?.command;
+  const expectedCompanyId = String(body?.expectedCompanyId || "").trim();
+  if (expectedCompanyId && expectedCompanyId !== account.company.id) {
+    return NextResponse.json(
+      {
+        error: "Your active company changed before this action could be saved. Refresh the workspace and retry.",
+        code: "WORKSPACE_CHANGED",
+      },
+      { status: 409 },
+    );
+  }
   if (!command?.type) {
     return NextResponse.json({ error: "Missing command." }, { status: 400 });
   }
